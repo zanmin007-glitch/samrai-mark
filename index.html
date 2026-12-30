@@ -176,14 +176,14 @@ function sound(a,b,d=.1,type='triangle'){
 }
 function wake(){unlockedSound=true;if(!ac&&window.AudioContext)ac=new AudioContext();ac?.resume()}
 function say(s){toast=s;timer=150}
-function go(m){if(m==='map'){mapFrom=mode;board=roaming?regional:mode==='win'?region():town;if(roaming)checkpoint()};if(m==='lobby'&&!S.trained)return training();mode=m;keys={};buttons=[];timer=0}
+function go(m){if(m==='map'){mapFrom=mode==='gear'?kitBack:mode;board=roaming?regional:mode==='win'?region():town;if(roaming)checkpoint()};if(m==='lobby'&&!S.trained)return training();mode=m;keys={};buttons=[];timer=0}
 const towns=['Red Pine','Salt Harbor','Jade Hollow','Frost Bell','Glass Dunes','Violet Reach','Cinder Gate','Nightspire']
 const colors=['#fc714c','#42b9cf','#69c897','#a2bdf8','#eba750','#ba77ee','#fa4538','#8175e8']
 const foes='Ember Hound|Bell Widow|Iron Tusk|Ash Monk|Lord Wildfire|Salt Fang|Reef Witch|Drowned Archer|Mist Giant|Admiral Undertow|Moss Wolf|Jade Viper|Root Keeper|Thorn Bride|Bamboo King|Frost Owl|Snow Lion|Ice Weaver|Pale Huntsman|Queen Avalanche|Dust Jackal|Brass Scorpion|Sun Eater|Glass Djinn|Dune Emperor|Silk Phantom|Mirror Crow|Plum Reaper|Violet Beast|Dream Warden|Coal Serpent|Lava Smith|Flame Herald|Furnace Oni|General Pyre|Hollow Fox|Star Butcher|Void Dragon|Eclipse Knight|The Last Shadow'.split('|')
 const places=['Crossing','Temple','Ramparts','Summit','Citadel']
 const folks='Rin Ken Aya Jun Sora Mio Tao Rei Nao Kira Ren Aki Yui Riku Hana Kaito Iro Gen Emi Kai Yuna Haru Sumi Jin Yu Nori Mei Taro Kaede Sho Ume Daichi'.split(' ')
 const skills=['Air jump','Quick dash','Soul leech','Piercing rounds','Iron skin','Long blade','Rapid fire','Phoenix']
-const effects=['Jump again in the air','Dash recovers faster','Minion kills heal 8 HP','Bullets pierce foes','Take 30% less damage','Increase sword reach','Shoot 25% faster','Revive once per arena']
+const effects=['Jump again in the air','Dash recovers faster','Boss hits heal 8 HP every 3s','Bullets pierce foes','Take 30% less damage','Increase sword reach','Shoot 25% faster','Revive once per arena']
 const guns=['Rifle','Laser','RPG'],swords=['Reed','Gale','Lotus','Tiger','Moon','Tempest','Dawn','Dragon','Starfall']
 let S={won:0,coin:90,blade:0,level:[0,-1,-1],gun:0,shoot:false,tasks:{},kills:0,cuts:0,zips:0,dashes:0,shots:0}
 try{Object.assign(S,JSON.parse(localStorage.samraiMark||'{}'))}catch{saveOK=false}
@@ -198,9 +198,13 @@ function home(i=current().r){
  i=clamp(i,0,7);roaming=false;gate=null;if(practice)Object.assign(S,loan);practice=false;town=i;npc=questIndex(i)%2||0;go('town');save()}
 function start(){if(!S.trained)return training();wander()}
 function help(){back=mode;go('help')}
-function swap(){if(tank)return say("Only Mark switches weapons. Tab to switch heroes.") ;if(S.kit[1]<0)return say('Equip a gun in town first.');advance(4);S.shoot=!S.shoot;sound(300,900)}
-function cycle(){if(tank)return say("Only Mark carries guns.") ;if(S.kit[1]<0)return say("No gun equipped");do{S.gun=(S.gun+1)%3}while(S.level[S.gun]<0);S.kit[1]=S.gun;S.shoot=true;sound(240,600)}
-const goals=['kills','cuts','shots','zips','dashes'],verbs=['Defeat minions','Land sword hits','Land gun hits','Grapple to ledges','Dash into enemies'],counts=[3,8,12,2,3]
+function swap(){if(summoner||tank)return say("Only Mark switches weapons. Tab to switch heroes.") ;if(S.kit[1]<0)return say('Equip a gun in town first.');advance(4);S.shoot=!S.shoot;sound(300,900)}
+function cycle(){if(summoner||tank)return say("Only Mark carries guns.") ;if(S.kit[1]<0)return say("No gun equipped");do{S.gun=(S.gun+1)%3}while(S.level[S.gun]<0);S.kit[1]=S.gun;S.shoot=true;sound(240,600)}
+if(S.bossWins==null){
+ S.bossWins=0
+ for(let i=0;i<16;i+=5)if(typeof S.tasks[i]==='number')S.tasks[i]=S.kills-S.tasks[i]>=3?-1:0
+}
+const goals=['bossWins','cuts','shots','zips','dashes'],verbs=['Beat a boss','Land sword hits','Land gun hits','Grapple to ledges','Dash into enemies'],counts=[1,8,12,2,3]
 function quest(){
  let id=town*2+npc,k=id%5,q=S.tasks[id],done=q==='done',ready=S[goals[k]]-q>=counts[k]
  if(done)return
@@ -226,7 +230,7 @@ function townScreen(){
  if(npc<2){
  button(353,580,352,50,'Donate 40 gold • +5 ally HP',()=>{if(t-spentAt<30)return;if((S.gifts||0)>=10)return say('Allies fully trained');if(S.coin<40)return say('Need 40 gold');spentAt=t;S.coin-=40;S.gifts=(S.gifts||0)+1;save();say('Allies gained 5 HP   •   Training '+S.gifts+' / 10')})
  let id=town*2+npc,k=id%5,q=S.tasks[id],done=q==='done',v=done?counts[k]:q==null?0:min(counts[k],S[goals[k]]-q)
- ser(name+'’s bounty',55,471,34);txt(['The road is crawling with scouts, Mark. Clear a path.','Still got that sharp edge? Show me.','We need a steady hand on the ridge.','Use your grappling hook to scout the heights.','Close the distance before they can strike.'][k],56,510,19)
+ ser(name+'’s bounty',55,471,34);txt(['Choose any boss you can challenge and win.','Still got that sharp edge? Show me.','We need a steady hand on the ridge.','Use your grappling hook to scout the heights.','Close the distance before they can strike.'][k],56,510,19)
  txt('Lv '+rank()+'   •   '+verbs[k]+'    '+v+' / '+counts[k]+'      •      '+goldReward(120+(rank()-1)*4)+' gold',56,553,21,gold)
  button(52,580,280,50,done?'COMPLETED':id!==current().q?'LOCKED':q==null?'ACCEPT QUEST':v===counts[k]?'CLAIM REWARD':'IN PROGRESS',quest,!done&&id===current().q)
  }else shop()
@@ -235,16 +239,16 @@ function townScreen(){
  let {r:area,q,a}=current()
  txt(towns[area].toUpperCase()+'    /    '+(q!=null?'LOCAL QUEST':a?'NEXT BOSS':'ALL CLEAR'),814,467,16,gold)
  txt(objective(),814,507,22,white);txt(directions(area),814,540,16,ice)
- button(814,561,399,64,q!=null?(S.tasks[q]!=null&&S[goals[q%5]]-S.tasks[q]<counts[q%5]?'GO TO FIELD':'VIEW QUEST')+'    /    ENTER':'CHOOSE BOSS    /    ENTER',questRoute,true)
+ button(814,561,399,64,q!=null?(S.tasks[q]!=null&&S[goals[q%5]]-S.tasks[q]<counts[q%5]?q%5===3?'GO TO FIELD':'BOSS GRID':'VIEW QUEST')+'    /    ENTER':'CHOOSE BOSS    /    ENTER',questRoute,true)
  }
- button(53,649,186,50,'Inventory   Y',()=>openLoot());txt(xpText(),256,682,17,gold);button(413,649,249,50,'QUEST TRAVEL   O',()=>openPack(3));button(673,649,231,50,'SPRITE GRID',openGrid);button(915,649,305,50,'SPIRIT HUNTS   /   B',()=>go('hunts'),true)
+ button(53,649,186,50,'Inventory   Y',()=>openLoot());txt(xpText(),256,682,17,gold);button(413,649,249,50,'QUESTS   O',()=>openPack(3));button(673,649,231,50,'SPRITE GRID',openGrid);button(915,649,305,50,'SPIRIT HUNTS   /   B',()=>go('hunts'),true)
 }
 function setupStage(n){resistCarry=0;match=null;wave=waveCD=punch=0;roaming=false;
- practice=false;freeze=0;partySetup();veil=fadeCD=stars=progress=0;rescue=null;tank=false;health=[hpMax(false),hpMax(true)];armor=[protection(false),protection(true)];stored=guard=crouch=slam=quake=repair=0;stage=n;frame=shake=chain=combo=0;cinema=80;go('fight')
+ practice=false;freeze=0;partySetup();veil=fadeCD=stars=progress=0;rescue=null;tank=summoner=false;packCD=packTime=shield=0;health=[hpMax(false),hpMax(true),hpMax(false)];armor=[protection(false),protection(true),protection(false)];stored=guard=crouch=slam=quake=repair=0;stage=n;frame=shake=chain=combo=0;cinema=80;go('fight')
  p={x:134,y:620,vx:0,vy:0,hp:health[0],face:1,ground:true,cd:0,inv:0,dash:0,rest:0,slide:0,air:0,hook:null,roll:0,rollCD:0,low:[0,0],fraction:[0,0],glow:0,revive:has(7),swing:0,aim:0,lock:0}
  drainTime=leech=0;let h=vitality(n)
  boss={x:1040,y:620,hp:h,max:h,b:true,recover:75,face:-1,cd:95,charge:0,move:0,pattern:0}
- enemies=[boss];bullets=[];sparks=[];spawn(590);spawn(840)
+ enemies=[boss];bullets=[];sparks=[]
  let j=n%5,r=region()
  plats=[[70+j*23,465-r*5,228],[493+sin(n)*90,354+j*17,235],[921-j*19,468-r*6,240],[j%2?750:306,245+r*6,168]]
 
@@ -252,7 +256,7 @@ function setupStage(n){resistCarry=0;match=null;wave=waveCD=punch=0;roaming=fals
 function spawn(x){enemies.push({x,y:620,hp:36+(rank()-1)*2,face:-1,b:false,cd:120+enemies.length*13,charge:0,move:0})}
 function burst(x,y,f,n=12){for(let i=0;i<n;i++){let a=Math.random()*7,v=Math.random()*9;sparks.push({x,y,dx:cos(a)*v,dy:sin(a)*v,l:10+Math.random()*16,f})}}
 function switchHero(){
- health[+tank]=p.hp;tank=!tank;p.hp=health[+tank];veil=0;p.cd=p.dash=p.lock=0;p.vx=0;crouch=p.slide=p.swing=0
+ let j=heroIndex();health[j]=p.hp;j=(j+1)%(practice?2:3);tank=j===1;summoner=j===2;p.hp=health[j];veil=0;p.cd=p.dash=p.lock=0;p.vx=0;crouch=p.slide=p.swing=0
  burst(p.x,p.y-40,tank?gold:ice,30);sound(120,710)
 }
 function fortress(){
@@ -273,14 +277,15 @@ function hurt(d){
  d=Math.ceil(d*(match?1:1+.012*(rank()-1))*(has(4)?.7:1));resistCarry+=d*bonus(1);d-=floor(resistCarry/100);resistCarry%=100
  let block=tank?min(d,guard):0;guard-=block;d-=block
  if(tank)stored=min(150,stored+d)
- let absorbed=min(d,armor[+tank]);armor[+tank]-=absorbed;repair=300
+ let absorbed=min(d,armor[heroIndex()]);armor[heroIndex()]-=absorbed;repair=300
  p.hp-=d-absorbed;p.inv=53;shake=9;burst(p.x,p.y-32,red);sound(100,30,.2,'sawtooth')
  if(p.hp<=0&&p.revive){p.hp=48;p.revive=false;say('Phoenix • reborn')}
 }
 function hit(e,d,kind,zan=tank){
  if(e.hp<=0||e.evade>0)return
  if(practice){if(kind)advance(5);e.flash=6;burst(e.x,e.y-62,ice);return}
- if(kind)S[kind]++
+ if(kind&&!match)S[kind]++;if(e.b&&bonus(4)&&!p.drainCD){p.hp=min(hpMax(),p.hp+1+S.worn[4]%6);p.drainCD=90}
+ if(e.b&&has(2)&&!p.soulCD){p.hp=min(hpMax(),p.hp+8);p.soulCD=180}
  if(e.b||kind)sound(321,52,.095)
  d=Math.ceil(d*(1+(bonus(0)+(e.b?bonus(5):0))/100)*(1+.02*(rank()-1))*(e.b&&kind===(stage%2?'shots':'cuts')?1.35:1))
  if(zan)siphon(min(d,e.hp));if(kind==="cuts"||d>=83)freeze=3;e.hp-=d;e.flash=6;combo++;chain=80;shake=3;burst(e.x,e.y-(e.b?66:28),gold,7)
@@ -302,7 +307,7 @@ function dash(){
  let a=e&&dist(e)<430?Math.atan2(e.y-p.y-(e.b?25:0),e.x-p.x):p.face===1?0:pi
  p.vx=cos(a)*26;p.vy=sin(a)*26;p.face=sign(p.vx)||1;sound(700,50,.19,'sawtooth')
 }
-function attack(){if(p.roll||p.hook)return;if(tank)return fist()
+function attack(){if(p.roll||p.hook)return;if(summoner)return bolt(p.x,p.y-52,34+rank()*2);if(tank)return fist()
  let e=target();if(!e)return
  p.face=sign(e.x-p.x)||p.face
  if(!S.shoot){
@@ -315,14 +320,14 @@ function attack(){if(p.roll||p.hook)return;if(tank)return fist()
  sound([190,1050,90][i],45,.1,'square')
  }
 }
-function orb(e,a,v){bullets.push({x:e.x,y:e.y-(e.b?64:31),dx:v*cos(a),dy:v*sin(a),bad:true,d:e.b?(stage>=42?21:14):8,l:270})}
+function orb(e,a,v){bullets.push({x:e.x,y:e.y-(e.b?64:31),dx:v*cos(a),dy:v*sin(a),bad:true,d:e.b?(stage>=42?27:18):8,l:270})}
 function enemy(e){if(match)return rival(e);if(e.b&&evadeBoss(e))return
  let prey=allies.filter(a=>a.hp>0).sort((a,b)=>abs(a.x-e.x)-abs(b.x-e.x))[0];if(!prey&&veil)return;if(!prey||(!veil&&(e.b||abs(p.x-e.x)<abs(prey.x-e.x))))prey=p;let dx=prey.x-e.x,a=Math.atan2(prey.y-30-e.y+(e.b?64:31),dx),r=region()
  if(e.flash)e.flash--
  if(e.push&&abs(e.push)>1){e.x=clamp(e.x+e.push,42,roaming?extent-42:1238);e.push*=.83;return}
  if((stage===40||stage===41)&&e.b)return spiritAI(e,prey);if(e.charge){
  e.x=clamp(e.x+e.face*(15+r),40,1240);e.charge--
- if(abs(e.x-p.x)<65&&p.y>e.y-100)hurt(stage>=42?29:19)
+ if(abs(e.x-p.x)<65&&p.y>e.y-100)hurt(stage>=42?36:24)
  return}
  e.face=sign(dx)||1
  if(!e.b){
@@ -339,14 +344,14 @@ function enemy(e){if(match)return rival(e);if(e.b&&evadeBoss(e))return
  let m=e.move
  if(m===0){e.charge=28;e.face=sign(e.ax-e.x)||1;e.y=620}
  if(m===1)for(let i=-2-floor(r/3);i<=2+floor(r/3);i++)orb(e,e.angle+i*.21,6+r*.4)
- if(m===2)for(let i=-2;i<=2;i++)bullets.push({x:e.ax+i*112,y:90,dx:0,dy:10+r,bad:true,d:stage>=42?21:14,l:60})
+ if(m===2)for(let i=-2;i<=2;i++)bullets.push({x:e.ax+i*112,y:90,dx:0,dy:10+r,bad:true,d:stage>=42?27:18,l:60})
  if(m===3)for(let i=0;i<12+r;i++)orb(e,i*2*pi/(12+r),5+r*.4)
- if(m===4){if(enemies.length<6)spawn(e.x);for(let i=0;i<3;i++)orb(e,a,5+i*2)}
+ if(m===4){for(let i=0;i<3;i++)orb(e,a,5+i*2)}
  if(stage>=42){let count=2+floor((stage-42)/3);for(let j=0;j<count;j++)orb(e,a+(j-(count-1)/2)*.32,4+(stage-42)*.32)}
  sound(150,50,.17)}
 }
 
-function shuriken(){if(tank)return shock()
+function shuriken(){if(summoner)return summon();if(tank)return shock()
  if(stars)return
  stars=65
  let list=enemies.slice().sort((a,b)=>dist(a)-dist(b))
@@ -416,9 +421,9 @@ function drawTeam(){
 function tick(){
  if(freeze){freeze--;return}
  if(cinema){cinema--;return}
- frame++;if(p.rollCD)p.rollCD--;if(p.glow)p.glow--;if(!practice)regen();if(drainTime)drainTime--;if(!practice){team();buffs();abilities();for(let a of allies)stride(a,a.x-(a.prevX??a.x),6)}else{if(abs(p.x-134)>35&&(keys.KeyA||keys.KeyD||keys.ArrowLeft||keys.ArrowRight))advance(0);if(boss.flash)boss.flash--}
+ frame++;if(p.soulCD)p.soulCD--;if(p.drainCD)p.drainCD--;if(p.rollCD)p.rollCD--;if(p.glow)p.glow--;if(!practice)regen();if(drainTime)drainTime--;if(!practice){team();buffs();companions();abilities();for(let a of allies)stride(a,a.x-(a.prevX??a.x),6)}else{if(abs(p.x-134)>35&&(keys.KeyA||keys.KeyD||keys.ArrowLeft||keys.ArrowRight))advance(0);if(boss.flash)boss.flash--}
  if(slam)slam--;if(quake)quake--
- if(repair)repair--;else if(frame%6===0)armor[+tank]=min(protection(tank),armor[+tank]+1)
+ if(repair)repair--;else if(frame%6===0)armor[heroIndex()]=min(protection(tank),armor[heroIndex()]+1)
  if(tank&&p.ground&&(keys.KeyS||keys.ArrowDown)&&!p.dash){crouch=min(120,crouch+1);p.vx=0;dirStop()}
  else if(crouch&&p.ground){if(crouch>=120)jump();crouch=0}
  function dirStop(){p.lock=1}
@@ -433,7 +438,7 @@ function tick(){
  }else{
  if(p.dash){
  burst(p.x,p.y-27,ice,3)
- for(let e of enemies)if(dist(e)<92&&!p.struck.has(e)){p.struck.add(e);if(!practice)S.dashes++;hit(e,tank?48+rank()*2:24+max(0,S.kit[0])*4);if(tank)e.push=p.face*13}
+ for(let e of enemies)if(dist(e)<92&&!p.struck.has(e)){p.struck.add(e);if(!practice&&!match)S.dashes++;hit(e,tank?48+rank()*2:24+max(0,S.kit[0])*4);if(tank)e.push=p.face*13}
  if(!--p.dash){p.vx*=.3;p.vy=0;p.inv=12}
  }else{
  if(!p.lock&&!crouch){if(dir&&!p.slide)p.face=dir;p.vx=p.slide?p.face*21:dir?dir*16.6:p.vx*.62}
@@ -451,7 +456,7 @@ function tick(){
  let before=e.x,cd=e.cd,alt=e.y;enemy(e);stride(e,e.x-before,2.5)
  e.rising=e.y<alt;e.strike=e.cd>cd?12:max(0,(e.strike||0)-1)
  }
- if(!practice&&!roaming&&!match&&frame%235===0&&enemies.length<5)spawn(p.x>640?70:1210)
+ 
  for(let b of bullets){
  if(b.star){
  if(b.wait>0){b.wait--;continue}
@@ -459,12 +464,12 @@ function tick(){
  let a=Math.atan2(b.star.y-(b.star.b?60:22)-b.y,b.star.x-b.x)
  b.dx=19*cos(a);b.dy=19*sin(a)}
  let oldX=b.x;b.x+=b.dx;b.y+=b.dy;b.l--;if(match&&b.bad&&b.y>505&&barriers.some(x=>(oldX-x)*(b.x-x)<=0)){burst(b.x,b.y,ice,4);b.l=0;continue}
- if(b.bad)for(let a of allies)if(abs(a.x-b.x)<21&&b.y>562&&b.y<626)wound(a,b.d===21?18:12)
+ if(b.bad)for(let a of allies)if(abs(a.x-b.x)<21&&b.y>562&&b.y<626)wound(a,b.d===27?21:12)
  if(b.bad){if(abs(b.x-p.x)<23&&b.y>p.y-(p.slide?26:61)&&b.y<p.y+8){hurt(b.d);b.l=0}}
  else for(let e of enemies)if(!b.seen.has(e)&&abs(e.x-b.x)<(e.b?44:25)&&abs(e.y-(e.b?66:25)-b.y)<(e.b?70:34)){
  b.seen.add(e)
  if(b.i===2){sound(155,23,.38);for(let a of enemies)if(hypot(a.x-b.x,a.y-42-b.y)<184)hit(a,b.d,'shots',b.zan);burst(b.x,b.y,'#ff8822',50);shake=9}
- else hit(e,b.d,b.star||b.ally?null:'shots',b.zan)
+ else hit(e,b.d,b.magic||b.star||b.ally?null:'shots',b.zan)
  if(b.star||b.i===2||(!has(3)&&b.i!==1)){b.l=0;break}}
  }
  bullets=bullets.filter(b=>b.l>0&&b.x>-50&&b.x<(roaming?extent+50:1330)&&b.y<680)
@@ -475,7 +480,7 @@ function tick(){
  if(boss.hp<=0||p.hp<=0){
  let crownGold=bonus(3)?10*(1+S.worn[3]%6):0
  if(boss.hp<=0)sound(550,1800,.6)
- if(boss.hp<=0)prizes=[rollLoot(),rollLoot(true)]
+ if(boss.hp<=0){S.bossWins++;prizes=[rollLoot(),rollLoot(true)]}
  wonTime=t;go(boss.hp<=0?'win':'lose')
  if(mode==="win"&&stage>=40){earned=S.hunts[stage-40]?25:150;battleGold=credit(earned+crownGold);S.xp+=earned;S.hunts[stage-40]=true}else if(mode==='win'){earned=cleared(stage)?25:100;S.xp+=earned;battleGold=credit((cleared(stage)?45:95)+crownGold);if(!cleared(stage)){S.clears.push(stage);if(stage%5===0)say('Unlocked • '+skills[region()]);while(S.clears.includes(S.won))S.won++}}
  save()}
@@ -484,6 +489,10 @@ function tick(){
 function mark(){
  if(tank&&guard){dot(p.x,p.y-54,85+min(64,guard*.35),'#63e5ff47');c.strokeStyle=ice;c.lineWidth=5;c.stroke()}
  let h=tank?136:105,k=p.roll?poseAt(3,floor((13-p.roll)/2)):p.inv>48?7:quake>18?6:p.dash?poseAt(3,floor((10-p.dash)*.6)):crouch||p.slide?4:p.swing?p.swing>7?5:6:p.hook?2:!p.ground?poseAt(2,p.vy< -7?1:p.vy<7?2:5):movingPose(p)
+ if(summoner){
+ companions(true);c.save();c.filter='hue-rotate(94deg) saturate(1.6)';sprite(6,k,p.x,p.y,112,p.face,p.inv>50);c.restore()
+ let x=p.x+p.face*36,y=p.y-61;dot(x,y,14,'#f780ff55');dot(x,y,8,'#ffaafa');dot(x,y,4,white);return
+ }
  if((tank||!S.shoot)&&keys.KeyJ&&p.cd<=2&&!p.dash)k=4
  if(p.roll||p.dash||p.swing>9){c.save();c.globalAlpha*=.26;sprite(+tank,k,p.x-p.face*34,p.y,h,p.face);c.restore()}
  sprite(+tank,k,p.x,p.y-(k===0?1.5*sin(frame*.085):0),h,p.face,p.inv>50)
@@ -513,7 +522,7 @@ function arena(){
  terrain(region())
  if(match)field();if(wave){c.beginPath();c.arc(wx,wy,364*(21-wave)/20,0,7);c.strokeStyle=gold;c.lineWidth=wave*.42;c.stroke()}
  if(boss.cd<=35&&!boss.charge){
- let m=boss.move;mid(['RUSH','FAN','RAIN','BURST','SUMMON'][m],boss.x,boss.y-192,15,paper)
+ let m=boss.move;mid(['RUSH','FAN','RAIN','BURST','VOLLEY'][m],boss.x,boss.y-192,15,paper)
  if(m===0)box(0,551,1280,68,'#ff202055')
  if(m===2)for(let i=-2;i<=2;i++)box(boss.ax+i*112-10,95,20,525,'#ff202066')
  if(m===1)line(boss.x,boss.y-64,boss.ax,boss.ay-30,3,red)}
@@ -521,7 +530,7 @@ function arena(){
  let x=origin+side*i*44,y=620-(36+abs(sin(i*33))*110)*sin(pi*quake/33)
  poly(gold,x-25,622,x+side*19,y,x+24,622);poly('#483338',x-18,623,x+side*18,y+12,x+21,623);line(x,y+20,x+11,620,3,red)}}
  enemies.forEach(demon);drawTeam();c.globalAlpha=veil?.3:1;mark();c.globalAlpha=1
- for(let b of bullets){if(b.star){if(!b.wait){c.save();c.translate(b.x,b.y);c.rotate(t*.5);poly(ice,0,-15,4,-3,15,0,3,4,0,15,-4,3,-15,0,-3,-4);dot(0,0,3,ink);c.restore()}continue}if(b.bad){dot(b.x,b.y,12,stage>=40?accent[bossArt(stage)]:red);dot(b.x,b.y,6,paper)}else line(b.x,b.y,b.x-b.dx*(b.i===1?2:1),b.y-b.dy*(b.i===1?2:1),[4,5,11][b.i],[gold,ice,red][b.i])}
+ for(let b of bullets){if(b.star){if(!b.wait){c.save();c.translate(b.x,b.y);c.rotate(t*.5);poly(ice,0,-15,4,-3,15,0,3,4,0,15,-4,3,-15,0,-3,-4);dot(0,0,3,ink);c.restore()}continue}if(b.magic){dot(b.x,b.y,12,"#ff9afa66");dot(b.x,b.y,7,"#f292ff");dot(b.x,b.y,4,white)}else if(b.bad){dot(b.x,b.y,12,stage>=40?accent[bossArt(stage)]:red);dot(b.x,b.y,6,paper)}else line(b.x,b.y,b.x-b.dx*(b.i===1?2:1),b.y-b.dy*(b.i===1?2:1),[4,5,11][b.i],[gold,ice,red][b.i])}
  for(let s of sparks)line(s.x,s.y,s.x-s.dx,s.y-s.dy,3,s.f)
  c.restore()
  if(roaming){navigation();return}
@@ -531,7 +540,7 @@ function arena(){
  mid(tank?'Charge '+stored+'    /    B   Convert to shield       •       Hold S for leap   '+floor(crouch/1.2)+'%':'A D   Move      Space   Jump      S   Slide      R   Cycle guns      F   Revive      Esc   Pause',640,117,16,gold)
  mid(routeNumber(stage)+'   /   '+foes[stage].toUpperCase(),640,36,21,gold)
  box(388,50,504,11,'#43303c');box(388,50,504*max(0,boss.hp/boss.max),11,f)
- mid("Lv "+bossLevel(stage)+"    •    "+max(0,boss.hp)+" / "+boss.max+" HP    •    Weak to "+(stage%2?"guns":"blades")+" +35%",640,83,16,paper);txt(tank?'Gauntlets':S.shoot?guns[S.gun]:S.kit[0]<0?"Fists":swords[S.kit[0]]+" katana",946,39,21);txt('LV '+rank()+'   ◈ '+S.coin,946,68,16,gold)
+ mid("Lv "+bossLevel(stage)+"    •    "+max(0,boss.hp)+" / "+boss.max+" HP    •    Weak to "+(stage%2?"guns":"blades")+" +35%",640,83,16,paper);txt(summoner?'Spirit staff':tank?'Gauntlets':S.shoot?guns[S.gun]:S.kit[0]<0?"Fists":swords[S.kit[0]]+" katana",946,39,21);txt('LV '+rank()+'   ◈ '+S.coin,946,68,16,gold)
  button(1165,23,81,44,'II',pause)
  if(practice){buttons=[];guide()}
  tray()
@@ -559,7 +568,7 @@ function menus(){
  if(mode==='help'){
  let rows=[['A / D','Run left or right'],['SPACE','Jump • jump again beside a wall'],['S / ↓','Slide or drop through platforms'],['S + SPACE','Launch a running slide jump'],['SHIFT','Dash through the nearest foe'],['E','Grapple to a nearby hook point'],['J / CLICK','Hold to attack the nearest enemy'],['Q','Mark • Switch sword and gun'],['R','Mark • Cycle purchased guns'],['Z / N','Dodge / talk to a road guide'],['M / P','World map / choose a boss on road'],['ESC','Pause or return']]
  rows.forEach(([k,v],i)=>{let x=67+592*floor(i/6),y=183+i%6*72;txt(k,x,y,18,gold);txt(v,x+143,y,19);box(x,y+22,543,1,'#41404c')})
- mid('Mark   K Stars / V Cloak      Zan   K Shockwave / G Slam / B Shield      Hold F to revive',640,583,18,ice)
+ mid('Tab   Mark / Zan / Aya     •     Aya   K Summon foxes     •     Arena   H Health pack     •     F Revive',640,583,18,ice)
  txt('T   Order allies to attack or follow',674,641,19,gold)
  button(65,608,260,54,mute?'SOUND OFF':'SOUND ON',()=>{mute=!mute;sound(210,640)})
  button(349,608,282,54,'FULLSCREEN',()=>document.fullscreenElement?document.exitFullscreen():cv.requestFullscreen?.())
@@ -582,7 +591,7 @@ function press(k){
  if(mode==='loot'){if(k==='Escape'||k==='KeyY')return go(lootBack);if(spareView){
  if(k==='Enter')moveCopy('take')
  selectedSpare=(selectedSpare+20+({ArrowUp:-5,ArrowDown:5,ArrowLeft:-1,ArrowRight:1}[k]||0))%20;return}
- if(k==='Enter')wear();pick=(pick+36+({ArrowUp:-6,ArrowDown:6,ArrowLeft:-1,ArrowRight:1}[k]||0))%36;return}
+ if(k==='Enter')wear();pick=(pick+48+({ArrowUp:-6,ArrowDown:6,ArrowLeft:-1,ArrowRight:1}[k]||0))%48;return}
  if(k==='KeyY'&&(['title','town','gear','grid','win'].includes(mode)||(!practice&&!match&&['fight','pause'].includes(mode))))return openLoot()
  if(mode==='title'&&k==='KeyA')return go('lobby')
  if(mode==='lobby'){if(k==='Escape')go('title');if(k==='Enter')beginMatch(0);return}
@@ -619,13 +628,14 @@ function press(k){
  if(['Space','KeyW','ArrowUp'].includes(k))jump()
  if(['KeyS','ArrowDown'].includes(k)&&p.ground&&!p.slide&&!tank)p.slide=21
  if(k.startsWith('Shift'))dash()
- if(k==='Tab'){switchHero();advance(6)}
+ if(k==='Tab'){switchHero();advance(6);if(summoner)say('Aya   •   K   Summon twin foxes')}
  if(!practice&&k==='KeyC')support(6);if(!practice&&k==='KeyX')support(7)
  if(k==='KeyT')orderTeam()
  if(k==='KeyG')smash()
  if(k==='KeyB')fortress()
  if(k==='KeyK')shuriken()
- if(k==='KeyV'&&!tank&&!fadeCD){veil=240;fadeCD=840;sound(710,130,.35)}
+ if(k==='KeyH'&&match)dropKit()
+ if(k==='KeyV'&&!summoner&&!tank&&!fadeCD){veil=240;fadeCD=840;sound(710,130,.35)}
  if(k==='KeyE')grapple()
  if(k==='KeyZ')dodge()
  if(k==='KeyQ')swap()
@@ -647,7 +657,7 @@ function draw(now){
  if(mode==="fight"){
  trailHUD()
  if(!practice&&!match)button(182,roaming?155:315,150,32,'L   Field kit',()=>openPack())
- if(roaming)button(1000,241,258,40,'O   Quest travel',()=>openPack(3))
+ if(roaming)button(1000,241,258,40,'O   Quests',()=>openPack(3))
  }
  syncSong()
  if(mode==='fight')button(18,practice?141:roaming?117:277,147,32,'Music '+(S.music?'on':'off')+'   U',musicSwitch)
@@ -697,7 +707,7 @@ function equip(id){
 let kitTab=0,kitBack='town',bench=new Map()
 const kitFrame=document.createElement('canvas')
 kitFrame.width=1280;kitFrame.height=720
-const slotNames=['Katana','Firearm','Armor','Ally 1','Ally 2','Fang','Aegis','Wing','Crown','Heart','Prism']
+const slotNames=['Katana','Firearm','Armor','Ally 1','Ally 2','Fang','Aegis','Wing','Crown','Heart','Prism','Paw','Wind']
 function choosePage(i){
  kitTab=i;slot=[0,2,5,0][i];buttons=[]
 }
@@ -710,7 +720,7 @@ function openPack(i=0){
 }
 function closePack(){
  if(kitBack==='fight'||kitBack==='atlas'){
- for(let j=0;j<2;j++)armor[j]=min(armor[j],protection(!!j))
+ for(let j=0;j<3;j++)armor[j]=min(armor[j],protection(j===1))
  for(let a of allies)bench.set(a.id,a)
  allies=S.kit.slice(3).filter(id=>id>=0).map((id,j)=>{
  let a=bench.get(id)||makeAlly(id,j)
@@ -764,18 +774,18 @@ function inventory(){
  button(931,87,145,40,'Close   Esc',closePack)
  let travel=kitBack==='town'||kitBack==='atlas'||kitBack==='fight'&&roaming
  let tabs=['Weapons','Equipment','Accessories']
- if(travel)tabs.push('Quest travel   O')
+ if(travel)tabs.push('Quests   O')
  tabs.forEach((n,i)=>button(206+i*219,144,211,43,n,()=>choosePage(i),i===kitTab))
  if(kitTab===3)return journal()
- let rows=[[0,1],[2,3,4],[5,6,7,8,9,10]][kitTab]
+ let rows=[[0,1],[2,3,4],[5,6,7,8,9,10,11,12]][kitTab]
  txt('EQUIPPED',207,218,14,gold)
  txt(slotNames[slot].toUpperCase()+'   /   '+(slot>=5?'BOSS RELICS':slot<2?'MARK':'PARTY'),467,218,14,gold)
  rows.forEach((j,i)=>{
- let y=230+i*61,id=activeItem(j),hot=zoneBtn(206,y,244,55,()=>{slot=j;buttons=[]})
- frameBox(206,y,244,55,hot?panels[2]:slot===j?'#343245':panels[1],slot===j?gold:'#40516b')
- slotArt(j,id,235,y+27,42)
- txt(slotNames[j],266,y+20,14,muted)
- txt(kitName(j,id),266,y+41,16,id<0?muted:white)
+ let y=230+i*45,id=activeItem(j),hot=zoneBtn(206,y,244,42,()=>{slot=j;buttons=[]})
+ frameBox(206,y,244,42,hot?panels[2]:slot===j?'#343245':panels[1],slot===j?gold:'#40516b')
+ slotArt(j,id,235,y+21,38)
+ txt(slotNames[j],266,y+16,13,muted)
+ txt(kitName(j,id),266,y+34,15,id<0?muted:white)
  })
  let ownedIds=kitItems(slot)
  let display=slot===0?swords.map((_,i)=>i):slot===1?[0,1,2]:slot===2?[0,1]:ownedIds
@@ -799,16 +809,21 @@ function journal(){
  let id=questIndex(r),k=id%5,active=id!=null&&S.tasks[id]!=null,v=active?min(counts[k],S[goals[k]]-S.tasks[id]):0
  return {name,r,id,k,active,v,ready:active&&v===counts[k]}
  }).sort((a,b)=>Number(b.ready)-Number(a.ready)||Number(b.active)-Number(a.active))
- txt('Ready quests appear first. Travel to the giver, then press Enter to claim your reward.',207,219,16,ice)
+ txt('Accept and claim here. Use P for bosses or E to grapple on the road.',207,219,16,ice)
  quests.forEach(({name,r,id,k,active,v,ready},i)=>{
  let x=206+i%2*438,y=235+floor(i/2)*98,done=id==null
  frameBox(x,y,428,88,ready?'#12343d':panels[1],ready?ice:'#40516b')
  txt(name+(done?'':'   /   '+localName(r,id%2)),x+15,y+31,19,ready?ice:paper)
  txt(done?'Both quests completed':verbs[k]+'   '+v+' / '+counts[k],x+15,y+61,16,muted)
- button(x+255,y+20,158,48,done?'Visit town':ready?'Go to turn-in':active?'Go to field':'Meet NPC',()=>{
- if(active&&!ready)return wander(hamlet(r))
- S.pos=hamlet(r);if(!S.visits.includes(r))S.visits.push(r)
- home(r);if(!done)npc=id%2
+ button(x+255,y+20,158,48,done?'Completed':ready?'Claim gold':active?k===3?'Road':'Boss grid':'Accept',()=>{
+ if(done||questIndex(r)!==id)return
+ if(active&&!ready){
+ if(k===3)return roaming?go('fight'):wander(S.pos)
+ go('map');board=r;return
+ }
+ if(ready){credit(120+(rank()-1)*4);S.tasks[id]='done';sound(500,1300)}
+ else S.tasks[id]=S[goals[k]]
+ save();buttons=[]
  },ready)
  })
 }
@@ -824,7 +839,7 @@ function support(id){
  if(id===6){
  if(healCd)return
  healCd=480;healGlow=55;p.hp=min(hpMax(),p.hp+42)
- health[+!tank]=min(hpMax(!tank),health[+!tank]+42)
+ for(let i=0;i<3;i++)if(i!==heroIndex())health[i]=min(hpMax(i===1),health[i]+42)
  for(let b of allies)if(b.hp>0){b.hp=min(b.cap,b.hp+42);burst(b.x,555,'#61ffb0')}
  burst(p.x,p.y-42,'#61ffb0');sound(410,1300,.36)
  }else{if(wardCd)return;wardCd=720;ward=240;sound(240,770,.4)}
@@ -840,7 +855,7 @@ const eliteZones=[0,1,2,3,4,5,6,7,4,7]
 const district=n=>n>=42?eliteZones[n-42]:n===40?5:n===41?1:floor(n/5)
 const bossLevel=n=>n>=42?[3,8,13,18,23,28,33,38,42,46][n-42]:n===40?26:n===41?6:n%5===0?1+district(n)%3:n+1
 const required=n=>max(1,bossLevel(n)-2)
-const vitality=n=>Math.ceil((330+52*(max(rank(),bossLevel(n))-1)+(n>=40?280:n%5===4?220:0))*(n>=42?1.55:1))
+const vitality=n=>Math.ceil(1.45*(330+52*(max(rank(),bossLevel(n))-1)+(n>=40?280:n%5===4?220:0))*(n>=42?1.55:1))
 const bossArt=n=>n>=42?[4,5,8,9,8,4,5,9,5,8][n-42]:n>=40?n-32:[4,5,4,5,5][n%5]
 S.hunts??=[false,false]
 let drain=0,drainTime=0,leech=0
@@ -866,7 +881,7 @@ function spiritAI(e,prey){
  e.face=sign(prey.x-e.x)||1
  if(e.charge){
  e.x=clamp(e.x+e.travel*25,50,1230);e.charge--
- if(abs(e.x-p.x)<66&&p.y>488)hurt(25)
+ if(abs(e.x-p.x)<66&&p.y>488)hurt(32)
  return}
  if(e.cd>36){
  e.y=witch?505+94*sin(frame*.047):572+34*cos(frame*.063)
@@ -882,9 +897,9 @@ function spiritAI(e,prey){
  if(e.cd>0)return
  e.cd=e.hp<e.max*.45?72:95
  let a=Math.atan2(e.ay-30-e.y+64,e.ax-e.x)
- if(e.move===2)for(let k=-2;k<=2;k++)for(let n=0;n<3;n++)bullets.push({x:e.ax+k*112,y:105-n*74,dx:0,dy:10,bad:true,d:19,l:82})
+ if(e.move===2)for(let k=-2;k<=2;k++)for(let n=0;n<3;n++)bullets.push({x:e.ax+k*112,y:105-n*74,dx:0,dy:10,bad:true,d:24,l:82})
  if(e.move===1)for(let k=-4;k<=4;k++)orb(e,a+k*.18,8)
- if(e.move===4){if(enemies.length<5)spawn(1280-e.x);orb(e,a,11)}
+ if(e.move===4){for(let n=-2;n<=2;n++)orb(e,a+n*.2,11)}
  if(e.move===0){e.charge=31;e.travel=sign(e.ax-e.x)||1;e.face=e.travel}
  if(e.move===3)for(let k=0;k<18;k++)orb(e,k*pi/9,7)
  sound(witch?920:240,80,.4)
@@ -967,7 +982,7 @@ function worldStep(){
  cam+=.18*(clamp(p.x-555,0,extent-1280)-cam)
 
  plats=bridges.filter(a=>abs(a[0]-p.x)<1750)
- if(abs(p.x-hamlet(i))<150){armor[+tank]=protection(tank);p.inv=max(2,p.inv)}
+ if(abs(p.x-hamlet(i))<150){armor[heroIndex()]=protection(tank);p.inv=max(2,p.inv)}
  if(abs(p.x-hamlet(i))<210&&!S.visits.includes(i)){
  S.visits.push(i);say(towns[i]+' discovered');checkpoint()
  }
@@ -975,14 +990,6 @@ function worldStep(){
  S.relics.push(a.id);credit(40);S.xp+=25;burst(a.x,a.y,gold,25);sound(440,1300,.35);say('Sun shard   +25 XP    +'+goldReward(40)+' gold');checkpoint()
  }
  enemies=enemies.filter(e=>abs(e.x-p.x)<1310)
- let q=current().q
- if(q!=null&&i===current().r&&S.tasks[q]!=null&&q%5!==3&&S[goals[q%5]]-S.tasks[q]<counts[q%5]&&frame%60===0&&enemies.filter(e=>e.hp>0&&abs(e.x-p.x)<530).length<2){
- let x=p.x+300<edge()?p.x+300:p.x-300
- spawn(max(25,x))
- }
- for(let a of patrols)if(a.x<=edge()&&abs(p.x-a.x)<950&&a.ready<=t&&!enemies.some(e=>e.camp===a)){
- spawn(a.x);let e=enemies.at(-1);e.camp=a;e.cd=80;e.hp+=25
- }
  if(frame%120===0)checkpoint()
 }
 function interact(){
@@ -1131,13 +1138,13 @@ function lobby(){
  frameBox(x,171,565,330,'#0b1425ed',f);icon(i?27:26,x+482,223,116)
  ser(i?'Escort':'Control',x+33,242,43,f)
  txt(i?'Walk beside the hover cart to move it.':'Stand inside the central beacon to score.',x+34,291,21)
- txt(i?'Reach the gold gate before time runs out.':'Hold for 18 seconds total before the robots do.',x+34,330,20)
- txt('Clear out enemies to stop them contesting.',x+34,365,19)
+ txt(i?'Escort 3 legs. Follow the gold destination.':'Hold for 18 seconds total before the robots do.',x+34,330,20)
+ txt('Green packs heal 65 HP. Press H to drop one.',x+34,365,19)
  button(x+28,403,508,66,i?'ESCORT THE CART':'CAPTURE THE POINT',()=>beginMatch(i),true)
  }
  box(56,528,1165,140,'#10192bee')
  txt('YOUR PARTY',85,571,17,gold)
- txt('Mark / Zan',85,616,24)
+ txt('Mark / Zan / Aya',85,616,24)
  let ids=partyIds()
  ids.forEach((id,i)=>{let x=365+i*308;sprite(id,0,x,654,112);txt(roster[id],x+55,585,24,accent[id]);txt(['Flash cut','Triple shot','','','Party heal • C','Barrier • X'][id-2],x+55,620,18)})
  button(957,572,235,54,'CHANGE PARTY',()=>{openPack(1);slot=3})
@@ -1148,18 +1155,18 @@ function leaveKit(){if(fromLobby){fromLobby=false;go('lobby')}else home(town)}
 function beginMatch(kind){
  if(!S.trained)return training();gate=null;setupStage(kind?5:0);cinema=0;enemies=[];shield=0
  let kit=S.kit;S.kit=[...kit.slice(0,3),...partyIds()];partySetup();S.kit=kit
- match={kind,x:kind?180:640,score:0,enemy:0,limit:kind?4200:5400,queue:[],packs:[0,0],text:'MOVE TO THE ZONE',won:false}
+ match={kind,x:kind?180:640,score:0,enemy:0,leg:0,dir:1,limit:kind?9000:5400,queue:[],medCD:0,kit:null,packs:[0,0,0,0],text:'MOVE TO THE ZONE',won:false}
  for(let i=0;i<3;i++)bot(i)
  plats=[[30,459,237],[338,340,192],[750,340,192],[1013,459,237],[546,224,188]]
 }
 function bot(role){
- spawn(1000+role*90);let b=enemies.at(-1);b.role=role;b.hp=b.cap=[115,92,195][role]+rank()*5;b.cd=40+15*role
+ spawn(match.dir===1?1000+role*90:280-role*90);let b=enemies.at(-1);b.role=role;b.hp=b.cap=[115,92,195][role]+rank()*5;b.cd=40+15*role
 }
 function rival(e){
  let m=match
  if(e.flash)e.flash--
  if(abs(e.push)>1){e.x=clamp(e.x+e.push,30,1250);e.push*=.79;return}
- let x=m.x+[38,245,-22][e.role]
+ let x=m.x+m.dir*[38,245,-22][e.role]
  let aim=[...allies.filter(a=>a.hp),...(!veil?[p]:[])].sort((a,b)=>abs(a.x-e.x)-abs(b.x-e.x))[0]||p
  e.face=sign(aim.x-e.x)||1
  e.x=clamp(e.x+clamp(x-e.x,-(4-e.role*.7),4),32,1248)
@@ -1179,16 +1186,22 @@ function matchTick(){
  for(let a of allies)if(!a.hp){
  a.wait=(a.wait||360)-1;if(!a.wait){a.hp=a.cap;a.x=65;a.inv=60;a.protected=false}
  }else a.wait=0
- if(p.hp<=0){p.hp=hpMax();p.x=56;p.y=620;p.inv=130;p.hook=p.dash=0;m.limit-=150}
- for(let i=0;i<2;i++)if(m.packs[i])m.packs[i]--
- else if(p.hp<hpMax()&&hypot(p.x-(i?1130:150),p.y-459)<53){m.packs[i]=480;p.hp=min(hpMax(),p.hp+55);burst(p.x,p.y-35,'#61ffa2');sound(340,880)}
+ if(p.hp<=0){p.hp=hpMax();p.x=m.kind?m.x:56;p.y=620;p.inv=130;p.hook=p.dash=0;m.limit-=150}
+ if(m.medCD)m.medCD--
+ if(m.kit&&(healPad(m.kit.x)||!--m.kit.life))m.kit=null
+ aidPads.forEach((x,i)=>{if(m.packs[i])m.packs[i]--;else if(healPad(x))m.packs[i]=600})
  let inside=a=>a.hp>0&&abs(a.x-m.x)<123&&a.y>486
  let blue=inside(p),orange=enemies.some(inside)
  m.text=blue&&orange?'CONTESTED':blue?m.kind?'MOVING':'CAPTURING':orange?'ENEMY ON POINT':'ENTER THE ZONE'
- if(blue&&!orange){if(m.kind){m.x+=.91;p.x+=.91}else m.score++}
+ if(blue&&!orange){if(m.kind){let dx=m.dir*min(.76,m.dir>0?1100-m.x:m.x-180)
+ m.x+=dx;p.x+=dx
+ if(m.dir>0?m.x>=1100:m.x<=180){
+ m.leg++;m.dir*=-1;sound(350,980,.18)
+ if(m.leg<3)say('Checkpoint '+m.leg+'   •   '+(m.dir<0?'Head left':'Head right'))
+ }}else m.score++}
  if(orange&&!blue&&!m.kind)m.enemy++
  m.limit--
- m.won=m.kind?m.x>=1100:m.score>=1080
+ m.won=m.kind?m.leg>=3:m.score>=1080
  if(m.won||m.enemy>=1080||m.limit<=0){
  if(m.limit<=0&&!m.kind)m.won=m.score>m.enemy
  if(m.won){S.xp+=50;credit(60)}
@@ -1200,27 +1213,76 @@ function field(){
  box(x-122,495,244,125,'#45fcff27');box(x-123,615,246,5,ice)
  for(let a of [-1,1])line(x+a*122,497,x+a*122,619,3,ice)
  if(m.kind){
- line(1100,440,1100,620,7,gold)
+ let goal=m.dir>0?1100:180;line(goal,440,goal,620,7,gold);mid(m.dir>0?'→':'←',x,482,30,gold)
  icon(27,x,553,177)
  }else{dot(x,458,24,ink);mid('A',x,466,23,ice)}
  for(let i=0;i<2;i++){
  let u=barriers[i];box(u-7,506,14,114,'#142634');box(u-3,509,6,103,ice)
- if(!m.packs[i]){let a=i?1130:150;icon(29,a,433,55)}
+
  }
+ aidPads.forEach((a,i)=>showAid(a,m.packs[i]));if(m.kit)showAid(m.kit.x,0)
  for(let e of enemies){box(e.x-32,e.y-115,64,6,ink);box(e.x-32,e.y-115,64*e.hp/e.cap,6,red)}
 }
 function scoreboard(){
  let m=match,sec=Math.ceil(m.limit/60)
+ let progress=min(1,(m.leg+(m.dir>0?m.x-180:1100-m.x)/920)/3)
+ button(1000,196,258,40,m.medCD?'Health pack   '+Math.ceil(m.medCD/60)+'s':'H    Drop health pack',dropKit)
  box(333,0,598,93,ink)
  mid((m.kind?'ESCORT':'CONTROL')+'    '+floor(sec/60)+':'+num(sec%60)+'    /    '+m.text,632,33,19,paper)
- box(385,48,500,9,'#394154');box(385,48,500*(m.kind?(m.x-180)/920:m.score/1080),9,ice)
- mid(m.kind?'Cart   '+floor((m.x-180)/9.2)+'%     •     Stand near the cart':'Blue   '+floor(m.score/10.8)+'%      /      Red   '+floor(m.enemy/10.8)+'%',638,81,17,gold)
+ box(385,48,500,9,'#394154');box(385,48,500*(m.kind?progress:m.score/1080),9,ice)
+ mid(m.kind?'Leg '+min(3,m.leg+1)+' / 3    •    '+floor(progress*100)+'%    •    '+(m.dir>0?'Move right →':'← Move left'):'Blue   '+floor(m.score/10.8)+'%      /      Red   '+floor(m.enemy/10.8)+'%',638,81,17,gold)
 }
 function result(){
  arena();buttons=[];box(0,0,1280,720,'#080911df')
  ser(match.won?'Victory':'Defeat',640,267,68,match.won?ice:red,'center')
  mid(match.won?'Objective secured    •    +50 XP    •    +'+goldReward(60)+' gold':'Regroup at the objective and clear the red team.',640,327,22)
  button(430,395,420,62,'PLAY AGAIN',again,true);button(430,477,420,52,'ARENA MENU',()=>go('lobby'))
+}
+
+// Arena aid stations and the portable kit
+const aidPads=[110,410,860,1170]
+function dropKit(){
+ if(!match||match.medCD||match.kit)return
+ match.kit={x:p.x,life:600};match.medCD=960;sound(350,780)
+}
+function healPad(x){
+ if(p.hp>=hpMax()||p.hp<=0||hypot(p.x-x,p.y-620)>59)return false
+ let old=p.hp;p.hp=min(hpMax(),p.hp+65);p.recovered=p.hp-old;p.glow=48
+ burst(x,580,'#73ffc6');sound(340,880);return true
+}
+function showAid(x,cd){
+ if(cd){mid(Math.ceil(cd/60)+'s',x,610,16,ice);return}
+ dot(x,593,26,'#44ffac55');icon(29,x,591+sin(t*.09)*3,55)
+ box(x-10,588,20,6,white);box(x-3,581,6,20,white)
+}
+let summoner=false,packTime=0,packCD=0
+const heroIndex=()=>summoner?2:+tank
+function summon(){
+ if(!summoner||packCD)return
+ packTime=720;packCD=900;sound(410,1300,.36);burst(p.x,p.y-45,'#ffa5fa',32)
+}
+function bolt(x,y,d,pet=false){
+ let e=target();if(!e)return
+ let a=Math.atan2(e.y-(e.b?66:30)-y,e.x-x)
+ bullets.push({x,y,dx:cos(a)*20,dy:sin(a)*20,i:4,zan:false,magic:true,d,l:80,seen:new Set()})
+ if(!pet){p.face=sign(e.x-p.x)||1;p.swing=12;p.cd=16;sound(1050,45)}
+}
+function companions(draw=false){
+ if(!draw&&packCD)packCD--;if(!draw&&!summoner&&packTime)packTime--
+ if(!summoner||!packTime)return
+ for(let j=0;j<2;j++){
+ let x=p.x+(j?1:-1)*(62+6*sin(frame*.07)),y=p.y-50+sin(frame*.1+j*3)*8
+ if(!draw){if(packTime%33===j*16)bolt(x,y,Math.ceil((15+rank())*(1+bonus(6)/100)),true);continue}
+ c.save();c.translate(Math.round(x),Math.round(y));c.scale(p.face*3,3)
+ let f=j?'#95fafa':'#ffac65',shade=j?'#3069a0':'#af405a'
+ for(let k=0;k<6;k++)box(-5-k*1.6,-2-k+sin(frame*.12+k*.6)*1.5,4,4,k===5?white:f)
+ box(-6,-3,11,7,shade);box(-5,-3,10,5,f)
+ box(-1,-8,3,5,f);box(6,-8,3,5,f);box(-1,-5,10,7,f);box(1,-2,8,4,white)
+ box(5,-3,2,2,ink);box(9,-1,2,2,ink)
+ for(let u of [-4,2])box(u,3,3,2+Math.round(sin(frame*.2+u)),white)
+ c.restore()
+ }
+ if(!draw)packTime--
 }
 
 
@@ -1257,9 +1319,9 @@ function panelBG(){
  for(let i=0;i<720;i+=40)box(0,i,1280,1,'#ffffff07')
 }
 function heroHUD(){
- let z=+tank
- badge(z,17,14,75)
- txt(tank?'ZAN THE GREAT':'MARK',105,32,18,white)
+ let z=heroIndex()
+ c.save();if(summoner)c.filter='hue-rotate(94deg) saturate(1.6)';badge(summoner?6:z,17,14,75);c.restore()
+ txt(summoner?'AYA':tank?'ZAN THE GREAT':'MARK',105,32,18,white)
  txt(max(0,p.hp)+' / '+hpMax(),334,32,15,white,'right')
  meter(105,43,229,10,p.hp/hpMax(),tank?gold:'#fa594a')
  meter(105,58,229,5,armor[z]/max(1,protection(tank)),ice)
@@ -1269,9 +1331,10 @@ function tray(){
  box(0,634,1280,86,'#090f1d')
  let weapon=tank?6:S.shoot?1+S.gun:S.kit[0]<0?6:0
  let skillsNow=[[weapon,'J',tank?'Punch':S.shoot?'Fire':S.kit[0]<0?'Punch':'Slash',p.cd,tank?22:S.shoot?Math.ceil([6,4,39][S.gun]*(has(6)?.75:1)):13],[8,'Shift',tank?'Charge':'Dash',p.rest,Math.round((has(1)?32:48)*(1-bonus(2)/100))],[15,'E','Hook',0,1],...(tank?[[13,'K','Wave',waveCD,270],[10,'G','Slam',slam,105],[11,'B','Shield',0,1]]:[[7,'K','Stars',stars,65],[9,'V','Cloak',fadeCD,840],[S.shoot?(S.kit[0]<0?6:0):S.kit[1]<0?1:1+S.gun,'Q','Switch',0,1]])]
+ if(summoner)skillsNow=[[7,'J','Bolt',p.cd,16],skillsNow[1],skillsNow[2],[16,'K',packTime?'Foxes '+Math.ceil(packTime/60):'Summon',packCD,900],[12,'C','Heal',healCd,480],[11,'X','Ward',wardCd,720]]
  skillsNow.forEach(([id,key,n,cd,maxCD],i)=>{
  let x=14+i*133,y=641,hot=zoneBtn(x,y,125,70,()=>{if(i===0){keys.Mouse=1;cinema=0;if(!p.cd&&!p.dash)attack()}else press(key==='Shift'?'ShiftLeft':'Key'+key)})
- frameBox(x,y,125,70,hot?panels[2]:panels[1],hot?gold:'#40516b');icon(id,x+29,y+34,52)
+ frameBox(x,y,125,70,hot?panels[2]:panels[1],hot?gold:'#40516b');if(summoner&&i===3)gem(39,x+29,y+34,52);else icon(id,x+29,y+34,52)
  if(cd>0){box(x+5,y+8,48,49,'#071323af');mid((cd/60).toFixed(1),x+29,y+39,17,white)}
  txt(key,x+58,y+26,15,gold);txt(n,x+58,y+48,15,white)
  meter(x+7,y+62,111,3,1-cd/maxCD,ice)
@@ -1293,7 +1356,7 @@ function tray(){
  if(a.id>=6)zoneBtn(x,y,164,70,()=>support(a.id))
  })
  let hot=zoneBtn(1175,641,91,70,()=>press('Tab'))
- frameBox(1175,641,91,70,hot?panels[2]:panels[0],gold);mid('TAB',1220,663,16,gold);mid(tank?'Mark':'Zan',1220,687,18)
+ frameBox(1175,641,91,70,hot?panels[2]:panels[0],gold);mid('TAB',1220,663,16,gold);mid(summoner?'Mark':tank&&!practice?'Aya':tank?'Mark':'Zan',1220,687,18)
  if(shield>0){box(534,583,212,29,ink);mid('Team shield   '+Math.ceil(shield/60)+'s',640,604,16,ice)}
 }
 let page=0,originMenu='title'
@@ -1353,9 +1416,9 @@ function mainMenu(){
 // A 6 by 6 atlas. Columns are rarity palettes and rows are relic silhouettes.
 const tiers=['Normal','Uncommon','Rare','Epic','Legendary','Mythic']
 const hues=['#c3cfde','#5ee894','#56bdff','#c28aff','#ffbd4e','#ff547b']
-const charms=['Fang','Aegis','Wing','Crown','Heart','Prism']
+const charms=['Fang','Aegis','Wing','Crown','Heart','Prism','Paw','Wind']
 const powers=[2,4,7,10,14,20]
-const effectsOf=i=>['+'+powers[i%6]+'% damage',powers[i%6]+'% damage reduction',powers[i%6]+'% faster dash recovery','+'+(10*(i%6+1))+' gold per boss','+'+(i%6+1)+' HP per minion','+'+powers[i%6]+'% boss damage'][floor(i/6)]
+const effectsOf=i=>['+'+powers[i%6]+'% damage',powers[i%6]+'% damage reduction',powers[i%6]+'% faster dash recovery','+'+(10*(i%6+1))+' gold per boss','+'+(i%6+1)+' HP on boss hit / 1.5s','+'+powers[i%6]+'% boss damage','+'+powers[i%6]+'% pet damage',powers[i%6]+'% faster dodge recovery'][floor(i/6)]
 const masks=[
 '.........oo/........owb/.......owbo/......owbbo/.....owbbo./.og.owbbo../..ggwbbo.../...gggo..../..oa.gg..../.oa...g..../og.........',
 '.....g...../..gggwggg../ggbbbwwbbgg/gbbaaabbabg/gbaawwwaabg/.gbawwwabg./.gbbawaabg./..gbaabbg../...gbabg.../....gbg..../.....g.....',
@@ -1364,9 +1427,10 @@ const masks=[
 '.........../..oo...oo../.owbo.obbo./owwwbobbbbo/owwbbbbbaao/obbbbbbbaao/.obbbbbaao./..obbbaao../...obaao.../....oao..../.....o.....',
 '.....w...../....gwg..../...gwwbg.../..gwwbbag../.gwbbbaagg./gwbbwwbaaag/.gabbbbaag./..gaabbag../...gaabg.../....gag..../.....g.....'
 ]
-const atlasLoot=document.createElement('canvas');atlasLoot.width=atlasLoot.height=90
+masks.push('...oo.oo.../..owgogwo../..oggoggo../oo.oo.oo.oo/ogo.....ogo/ogo.ooo.ogo/.o.owbbo.o./..owbbbbo../.owbbabbbo./.obbaaaabo./..oo...oo..','.......ooo./......owbbo/......o.oao/..ooooooobo/.owbbbbbao./..ooooooo../.........o./.oooooooobo/owbbbbbbao./.ooooooao../.....ooo...')
+const atlasLoot=document.createElement('canvas');atlasLoot.width=90;atlasLoot.height=120
 const pen=atlasLoot.getContext('2d')
-for(let i=0;i<36;i++){
+for(let i=0;i<48;i++){
  let rows=masks[floor(i/6)].split('/'),x=i%6*15+2,y=floor(i/6)*15+2
  for(let layer of [0,1])rows.forEach((r,v)=>[...r].forEach((ch,u)=>{
  if(ch==='.')return
@@ -1380,6 +1444,8 @@ function gem(i,x,y,d,dim=false){
  c.drawImage(atlasLoot,i%6*15,floor(i/6)*15,15,15,Math.round(x-d/2),Math.round(y-d/2),d,d);c.restore()
 }
 S.drops??=Array(36).fill(0);S.worn??=Array(6).fill(-1)
+while(S.drops.length<48)S.drops.push(0)
+while(S.worn.length<8)S.worn.push(-1)
 let lootBack='title',pick=S.lastDrop??0,prizes=[]
 function bonus(row){let i=S.worn[row];return i<0||practice||match?0:powers[i%6]}
 const bagLimit=9000,extraLimit=20
@@ -1452,12 +1518,18 @@ function extraGrid(){
  mid('Store a duplicate from your inventory.',1043,446,17,muted)
  button(881,508,324,56,'Open inventory',()=>spareView=false,true)
  }
- mid('Each slot holds one extra copy. New duplicates go here automatically when your inventory fills.',640,675,17,muted)
+ mid('Keep spare copies from older saves here. Bosses now drop only undiscovered relics.',640,675,17,muted)
 }
 function rollLoot(extra=false){
- let n=Math.random(),r=(extra?[0,0,.55,.83,.96,1]:[.48,.75,.9,.97,.995,1]).findIndex(x=>n<x)
- let i=floor(Math.random()*6)*6+r
  if(!extra){dropNotes=[];overflowGold=0}
+ let pool=S.drops.map((v,i)=>i).filter(i=>!S.drops[i]&&!S.spares.includes(i))
+ if(extra&&pool.some(i=>i%6>=2))pool=pool.filter(i=>i%6>=2)
+ if(!pool.length){
+ let value=credit(extra?45:30);overflowGold+=value;dropNotes[+extra]='Collection complete  •  +'+value+' gold'
+ return -1
+ }
+ let weights=pool.map(i=>[48,27,15,7,2.5,.5][i%6]),v=Math.random()*weights.reduce((a,b)=>a+b,0)
+ let i=pool[pool.findIndex((_,j)=>(v-=weights[j])<=0)]??pool[0]
  storeDrop(i,+extra)
  return i
 }
@@ -1470,21 +1542,21 @@ function lootGrid(){
  panelBG();ser('Inventory',47,65,42)
  txt(bagSize().toLocaleString('en-US')+' / 9,000',281,57,21,bagSize()>=bagLimit?red:ice)
  txt(S.coin+' gold',460,56,17,gold)
- button(604,25,169,49,'Relics   '+S.drops.filter(Boolean).length+' / 36',()=>spareView=false,!spareView)
+ button(604,25,169,49,'Relics   '+S.drops.filter(Boolean).length+' / 48',()=>spareView=false,!spareView)
  button(782,25,226,49,'Extra slots   '+spareSize()+' / 20',()=>spareView=true,spareView)
  meter(49,89,1180,6,min(1,bagSize()/bagLimit),bagSize()>=bagLimit?red:ice)
  button(1021,25,211,49,'Back   /   Esc',()=>go(lootBack))
  if(spareView)return extraGrid()
  tiers.forEach((n,j)=>mid(n,211+j*112,142,17,hues[j]))
- charms.forEach((n,j)=>txt(n,48,202+j*83,19,S.worn[j]>=0?white:muted))
- for(let i=0;i<36;i++){
- let j=i%6,k=floor(i/6),x=158+j*112,y=157+k*83,f=hues[j],owned=S.drops[i],active=S.worn[k]===i
- let hot=zoneBtn(x,y,105,76,()=>pick=i)
- frameBox(x,y,105,76,hot||pick===i?'#374966':owned?'#1b2a41':'#0d1626',pick===i?white:owned?f:'#2e405a')
- if(owned)dot(x+52,y+37,31,f+'22')
- gem(i,x+52,y+37,60,!owned)
- if(active){box(x+6,y+71,93,4,f);txt('✓',x+6,y+20,16,ice)}
- if(owned)txt('×'+owned,x+99,y+66,13,white,'right')
+ charms.forEach((n,j)=>txt(n,48,193+j*62,19,S.worn[j]>=0?white:muted))
+ for(let i=0;i<48;i++){
+ let j=i%6,k=floor(i/6),x=158+j*112,y=157+k*62,f=hues[j],owned=S.drops[i],active=S.worn[k]===i
+ let hot=zoneBtn(x,y,105,57,()=>pick=i)
+ frameBox(x,y,105,57,hot||pick===i?'#374966':owned?'#1b2a41':'#0d1626',pick===i?white:owned?f:'#2e405a')
+ if(owned)dot(x+52,y+28,24,f+'22')
+ gem(i,x+52,y+28,49,!owned)
+ if(active){box(x+6,y+52,93,4,f);txt('✓',x+6,y+20,16,ice)}
+ if(owned)txt('×'+owned,x+99,y+45,13,white,'right')
  }
  let i=pick,r=i%6,k=floor(i/6),f=hues[r],active=S.worn[k]
  frameBox(854,119,378,529,panels[0],f)
@@ -1502,13 +1574,14 @@ function lootGrid(){
  else mid('Extras full',955,620,16,muted)
  button(1047,595,165,41,'Sell 1   +'+goldReward(5*(1+r))+' gold',()=>moveCopy('sell'))
  }else if(S.drops[i])mid('Last copy protected',1043,622,16,muted)
- mid('Keep one of each relic. When both stores fill, extra copies turn into gold. New discoveries are kept.',640,687,17,muted)
+ mid('Bosses drop new relics only. Collect all 48 to earn extra gold instead.',640,687,17,muted)
 }
 function lootWin(){
  box(0,0,1280,720,'#060c19ed')
  mid('V I C T O R Y     /     +'+earned+' XP     •     +'+(battleGold+overflowGold)+' gold',640,77,19,gold)
  ser(foes[stage]+' defeated',640,141,44,white,'center')
  prizes.forEach((i,j)=>{
+ if(i<0){let x=229+j*420;frameBox(x,187,402,324,panels[0],gold);icon(14,x+201,324,128);mid(dropNotes[j],x+201,429,19,gold);return}
  let x=229+j*420,y=187,r=i%6,k=floor(i/6),f=hues[r],hot=zoneBtn(x,y,402,324,()=>openLoot(i))
  frameBox(x,y,402,324,hot?panels[2]:panels[0],hot?white:f)
  mid(j?'BONUS DRAW':'BOSS DROP',x+201,y+35,16,gold)
@@ -1551,7 +1624,7 @@ function questRoute(){
  let {r,q,a}=current()
  if(q==null)return go('map')
  let active=S.tasks[q]!=null&&S[goals[q%5]]-S.tasks[q]<counts[q%5]
- if(active&&mode==='town')return wander(hamlet(r))
+ if(active&&mode==='town')return q%5===3?wander(hamlet(r)):go('map')
  home(r);npc=q%2
 }
 function fence(){
@@ -1985,7 +2058,7 @@ function routes(){
 function dodge(){
  if(p.rollCD||p.dash||p.hook||p.roll)return
  let dir=+(keys.KeyD||keys.ArrowRight||0)-(keys.KeyA||keys.ArrowLeft||0)
- p.roll=13;p.rollCD=78;p.rollDir=dir||p.face
+ p.roll=13;p.rollCD=Math.round(78*(1-bonus(7)/100));p.rollDir=dir||p.face
  p.slide=p.swing=crouch=0;p.vx=0;p.inv=max(p.inv,16)
  sound(480,95,.15)
 }
@@ -2006,19 +2079,19 @@ function evadeBoss(e){
 }
 function regen(){
  for(let i=0;i<2;i++){
- let cap=hpMax(!!i),hp=i===+tank?p.hp:health[i]
+ let cap=hpMax(!!i),hp=i===heroIndex()?p.hp:health[i]
  if(hp<=0||hp>=floor(cap*.30)){p.low[i]=0;continue}
  if(++p.low[i]<60)continue
  p.low[i]=0
  let unit=cap*3+(p.fraction[i]||0);p.fraction[i]=unit%100;let gain=min(Math.floor(cap*.30)-hp,floor(unit/100))
- if(i===+tank){p.hp+=gain;p.recovered=gain;p.glow=40;burst(p.x,p.y-49,'#66ffab',7)}
+ if(i===heroIndex()){p.hp+=gain;p.recovered=gain;p.glow=40;burst(p.x,p.y-49,'#66ffab',7)}
  else health[i]+=gain
  }
 }
 function trailHUD(){
  let x=roaming||practice?182:177,y=roaming?117:practice?141:277
  button(x,y,150,32,p.rollCD?'Dodge  '+(p.rollCD/60).toFixed(1)+'s':'Z   Dodge',()=>press('KeyZ'))
- if(p.hp>0&&p.hp<floor(hpMax()*.3)){box(17,practice?180:roaming?230:355,180,26,ink);mid('Regen   +3% per sec',107,practice?199:roaming?245:336,15,'#91ffbf')}
+ if(!summoner&&p.hp>0&&p.hp<floor(hpMax()*.3)){box(17,practice?180:roaming?230:355,180,26,ink);mid('Regen   +3% per sec',107,practice?199:roaming?245:336,15,'#91ffbf')}
  if(p.glow)mid('+'+p.recovered+' HP',clamp(p.x-(roaming?cam:0),50,1220),max(201,p.y-134),19,'#89ffb1')
  if(roaming)button(1000,194,258,40,'N    Talk to '+guideName(regional),talk)
 }
@@ -2030,7 +2103,7 @@ function routeText(){
  if(!a&&q==null)return 'Explore freely   •   M   Fast travel'
  let goal=q!=null?hamlet(r):a.x,dist=goal-p.x
  let arrow=abs(dist)<130?'Here':(dist>0?'East → ':'← West ')+Math.ceil(abs(dist)/10)+' m'
- if(q!=null&&S.tasks[q]!=null&&S[goals[q%5]]-S.tasks[q]<counts[q%5])return towns[r]+'   •   '+(q%5===3?'E   Grapple to ledges':'Fight on the open road')
+ if(q!=null&&S.tasks[q]!=null&&S[goals[q%5]]-S.tasks[q]<counts[q%5])return towns[r]+'   •   '+(q%5===3?'E   Grapple to ledges':'P   Choose a boss')
  return (q!=null?towns[r]:'Boss gate')+'    •    '+arrow
 }
 function directions(r){
@@ -2049,7 +2122,7 @@ function dialogue(){
  let ready=id!=null&&S.tasks[id]!=null&&S[goals[k]]-S.tasks[id]>=counts[k]
  let active=id!=null&&S.tasks[id]!=null&&!ready
  let face=paidGuide>=0?paidGuide:id===r*2?0:1
- let msg=paidGuide===0?'Well done. Talk to '+localName(r,1)+' for the next quest.':r<goal?'Our passes are safe. Travel east to '+towns[goal]+'.':id!=null?active?['Defeat the scouts on the road.','Use Mark’s katana against the scouts.','Have Mark shoot the scouts.','Press E to pull yourself onto two ledges.','Dash through scouts with Shift.'][k]:ready?'You did it! Come collect your reward.':'I need your help. Meet me in '+towns[r]+'.':'Press P to choose a fight in any region.'
+ let msg=paidGuide===0?'Well done. Talk to '+localName(r,1)+' for the next quest.':r<goal?'Our passes are safe. Travel east to '+towns[goal]+'.':id!=null?active?['Press P and defeat any boss.','Use Mark’s katana against a boss.','Have Mark shoot a boss.','Press E to pull yourself onto two ledges.','Dash through a boss with Shift.'][k]:ready?'You did it! Come collect your reward.':'I need your help. Meet me in '+towns[r]+'.':'Press P to choose a fight in any region.'
  panelBG();frameBox(120,115,1040,482,panels[0],gold)
  icon(16+4*(r%2)+face,300,351,320)
  txt(towns[r].toUpperCase()+'    /    GUIDE    •    LV '+rank(),489,188,16,gold);ser(localName(r,face),489,250,44,white)
