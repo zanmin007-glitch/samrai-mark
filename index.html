@@ -53,6 +53,64 @@ function gallery(){
  txt('Select a character and motion to preview.',1221,684,16,paper,'right')
 }
 
+// Pose numbers address the 4 x 2 sheets, shared by the viewer and combat.
+const motions=[
+ ['Idle',[0,0,0,0,0,0,0,0]],
+ ['Run',[1,2,3,2,1,2,3,2]],
+ ['Leap',[4,1,2,2,3,3,4,0]],
+ ['Dash',[4,1,3,3,3,2,1,0]],
+ ['Strike',[0,4,4,5,5,6,6,0]],
+ ['Recoil',[0,7,7,7,4,4,0,0]]
+]
+let moveFocus=0,moveStep=null,moveDir=1,moveTime=0
+const poseAt=(m,k)=>motions[m][1][floor(k)%8]
+function stride(a,delta,speed){
+ a.moving=abs(delta)>.2
+ a.steps=(a.steps||0)+(a.moving?clamp(abs(delta)/speed,.5,1.8):0)
+}
+function movingPose(a){return a.moving?poseAt(1,a.steps/5):0}
+function motionGrid(){
+ let i=selection,m=moveFocus,dir=moveDir,f=accent[i]
+ let phase=moveStep??moveTime/6%8,k=floor(phase)
+ frameBox(39,110,703,572,panels[0]);txt('CAST',59,143,14,muted)
+ motions.forEach(([name],j)=>mid(name,231+j*91,143,15,m===j?gold:muted))
+ roster.forEach((n,id)=>{
+ let y=156+id*51
+ if(id===i)box(46,y,689,48,'#24354c')
+ txt(n,58,y+30,16,accent[id])
+ motions.forEach((_,j)=>{
+ let x=188+j*91,hot=zoneBtn(x,y,87,48,()=>{selection=id;moveFocus=j;moveStep=null;moveTime=0})
+ let chosen=id===i&&j===m
+ frameBox(x,y,87,48,hot?'#394a61':chosen?'#263e54':'#131f31',chosen?f:hot?gold:'#253750')
+ let u=(chosen?phase:moveTime/6%8),dy=j===2?9*sin(pi*u/8):j===0?sin(u*pi/4):0
+ sprite(id,poseAt(j,u),x+44+(j===3?dir*13*sin((u-3)*.55):0),y+44-dy,j===2?32:39,dir)
+ })
+ })
+ frameBox(763,110,477,572,panels[0],f)
+ txt(i===1?'Zan the Great':roster[i],786,152,24,white);txt(motions[m][0].toUpperCase(),1213,151,16,f,'right')
+ let u=phase/8,dy=m===2?73*sin(u*pi):m===0?3*sin(u*2*pi):0
+ let x=1001+dir*(m===3?90*sin((u-.25)*pi):m===1?40*(2*u-1):m===5?-34*sin(pi*u):0)
+ dot(1001,304,124,f+'12');line(793,440,1210,440,2,f)
+ if(m===3&&k>1&&k<6){c.save();c.globalAlpha=.25;sprite(i,3,x-dir*44,438,188,dir);c.restore()}
+ sprite(i,poseAt(m,k),x,438-dy,m===2?172:193,dir)
+ if(m===4&&k===3)streak(1001+dir*111,338,dir,.6,f,phase-k)
+ txt('FRAME   '+num(k+1)+' / 08',787,475,15,gold)
+ txt(moveStep===null?'Playing':'Paused',1214,475,15,muted,'right')
+ for(let j=0;j<8;j++){
+ let X=782+j*55,hot=zoneBtn(X,488,52,66,()=>moveStep=j)
+ frameBox(X,488,52,66,j===k?panels[2]:panels[0],j===k?f:hot?gold:'#40516b')
+ sprite(i,poseAt(m,j),X+26,532,35,dir);mid(j+1,X+26,548,11,muted)
+ }
+ button(783,575,135,43,moveStep===null?'Pause':'Play',playMotion,true)
+ button(926,575,137,43,slow?'½ speed':'1× speed',()=>slow=!slow)
+ button(1071,575,146,43,'Flip',()=>moveDir*=-1)
+ mid('Select a motion or a frame.   ←  →   Step through',1001,657,15,muted)
+}
+function playMotion(){
+ if(moveStep===null)moveStep=floor(moveTime/6)%8
+ else{moveTime=moveStep*6;moveStep=null}
+}
+
 
 ;
 
@@ -282,6 +340,15 @@ function wound(a,d){
  a.hp=max(0,a.hp-d);a.inv=46;burst(a.x,590,a.color,6)
  if(!a.hp)say(a.name+' is down! Stand nearby and hold F.')
 }
+let engaged=false
+function orderTeam(){
+ if(practice||mode!=='fight')return
+ if(!allies.length)return say('Equip an ally in town first')
+ cinema=0;engaged=!engaged
+ if(!engaged)bullets=bullets.filter(b=>!b.ally)
+ for(let a of allies){a.strike=0;if(engaged)a.cd=min(a.cd,5)}
+ sound(engaged?290:730,engaged?730:290,.15)
+}
 function team(){
  if(shield)shield--;if(veil)veil--;if(fadeCD)fadeCD--;if(stars)stars--
  let down=allies.find(a=>!a.hp&&hypot(a.x-p.x,a.y-p.y)<115)
@@ -292,11 +359,15 @@ function team(){
  }
  for(let [j,a] of allies.entries()){
  if(!a.hp)continue
- if(a.inv)a.inv--
+ if(a.inv)a.inv--;a.prevX=a.x
  j=a.id===3||a.id===6;let e=enemies.filter(b=>b.hp>0).sort((b,d)=>abs(b.x-a.x)-abs(d.x-a.x))[0]
- if(roaming&&(!e||abs(a.x-p.x)>410||abs(e.x-p.x)>520)){
- let follow=clamp(p.x-90*(allies.indexOf(a)+1)*p.face,25,extent-25)
- a.face=sign(follow-a.x)||p.face;a.x+=clamp(follow-a.x,-23,23);a.strike=0;continue}
+ if(!engaged||!e||(roaming&&(abs(a.x-p.x)>410||abs(e.x-p.x)>520))){
+ let end=roaming?extent:1280,index=allies.indexOf(a)+1
+ let dir=p.face
+ let follow=p.x-78*index*dir;if(follow<25||follow>end-25)follow=p.x+78*index*dir
+ a.face=sign(follow-a.x)||p.face;a.x+=clamp(follow-a.x,-23,23);a.strike=0
+ for(let b of enemies)if(abs(b.x-a.x)<(b.b?55:30)&&b.y>525)wound(a,b.b?18:12)
+ continue}
  if(!e)continue
  a.face=sign(e.x-a.x)||1
  a.x=clamp(a.x+clamp(e.x-a.x-a.face*(a.id===6?320:j?190:a.id===7?78:42),-4,4),22,roaming?extent-22:1258)
@@ -314,8 +385,8 @@ function drawTeam(){
  for(let [i,a] of allies.entries()){
  let x=a.x,f=a.color
  if(!a.hp){dot(x,600,15,red);mid('+',x,608,25,paper);mid(a.name+' • Hold F',x,572,16,paper);continue}
- let pose=a.inv>39?7:a.strike?a.strike>5?5:6:a.cd<6?4:abs(a.x-(target()?.x||0))>(i?200:50)?runPose(frame):0
- sprite(a.id,pose,x,620,a.id===7?96:81,a.face,a.inv>43)
+ let pose=a.inv>39?7:a.strike?poseAt(4,3+floor((10-a.strike)/2.5)):engaged&&a.cd>0&&a.cd<6?4:movingPose(a)
+ sprite(a.id,pose,x,620-(pose===0?1.4*sin(frame*.09+i):0),a.id===7?96:81,a.face,a.inv>43)
  mid(a.name,x,517,14,f);box(x-23,524,46,4,ink);box(x-23,524,46*a.hp/a.cap,4,f)
  }
  if(healGlow||ward)for(let a of [p,...allies])if(a.hp){dot(a.x,a.y-45,63,ward?"#64d5ff44":"#45f58b44");if(healGlow)mid("+42",a.x,a.y-130,21,"#afffcb")}
@@ -325,7 +396,7 @@ function drawTeam(){
 function tick(){
  if(freeze){freeze--;return}
  if(cinema){cinema--;return}
- frame++;if(drainTime)drainTime--;if(!practice){team();buffs();abilities()}else{if(abs(p.x-134)>35)advance(0);if(boss.flash)boss.flash--}
+ frame++;if(drainTime)drainTime--;if(!practice){team();buffs();abilities();for(let a of allies)stride(a,a.x-(a.prevX??a.x),6)}else{if(abs(p.x-134)>35)advance(0);if(boss.flash)boss.flash--}
  if(slam)slam--;if(quake)quake--
  if(repair)repair--;else if(frame%6===0)armor[+tank]=min(protection(tank),armor[+tank]+1)
  if(tank&&p.ground&&(keys.KeyS||keys.ArrowDown)&&!p.dash){crouch=min(120,crouch+1);p.vx=0;dirStop()}
@@ -351,9 +422,13 @@ function tick(){
  if(!p.dash&&!p.slide&&(tank||(!keys.KeyS&&!keys.ArrowDown)))for(let [x,y,w] of plats)if(old<=y&&p.y>=y&&p.x>=x&&p.x<x+w){p.y=y;p.ground=true}
  if(p.y>=620){p.y=620;p.ground=true}
  if(p.ground){p.vy=0;p.air=0}
+ stride(p,p.ground&&!p.dash&&!p.slide?p.vx:0,13)
  }
  if((keys.KeyJ||keys.Mouse)&&!p.cd&&!p.dash)attack()
- if(!practice)for(let e of enemies)if(e.hp>0&&(!roaming||abs(e.x-p.x)<620))enemy(e)
+ if(!practice)for(let e of enemies)if(e.hp>0&&(!roaming||abs(e.x-p.x)<620)){
+ let before=e.x,cd=e.cd,alt=e.y;enemy(e);stride(e,e.x-before,2.5)
+ e.rising=e.y<alt;e.strike=e.cd>cd?12:max(0,(e.strike||0)-1)
+ }
  if(!practice&&!roaming&&!match&&frame%235===0&&enemies.length<5)spawn(p.x>640?70:1210)
  for(let b of bullets){
  if(b.star){
@@ -384,10 +459,10 @@ function tick(){
 // Articulated animation in local space. Feet are the rig origin.
 function mark(){
  if(tank&&guard){dot(p.x,p.y-54,85+min(64,guard*.35),'#63e5ff47');c.strokeStyle=ice;c.lineWidth=5;c.stroke()}
- let h=tank?136:105,k=p.inv>48?7:quake>18?6:p.dash?3:crouch||p.slide?4:p.swing?p.swing>7?5:6:p.zip||!p.ground?2:abs(p.vx)>1?runPose(frame):0
+ let h=tank?136:105,k=p.inv>48?7:quake>18?6:p.dash?poseAt(3,floor((10-p.dash)*.6)):crouch||p.slide?4:p.swing?p.swing>7?5:6:p.zip?2:!p.ground?poseAt(2,p.vy< -7?1:p.vy<7?2:5):movingPose(p)
  if((tank||!S.shoot)&&keys.KeyJ&&p.cd<=2&&!p.dash)k=4
  if(p.dash||p.swing>9){c.save();c.globalAlpha*=.26;sprite(+tank,k,p.x-p.face*34,p.y,h,p.face);c.restore()}
- sprite(+tank,k,p.x,p.y,h,p.face,p.inv>50)
+ sprite(+tank,k,p.x,p.y-(k===0?1.5*sin(frame*.085):0),h,p.face,p.inv>50)
  if(tank){if(p.swing>6)streak(p.x+p.face*86,p.y-59,p.face,.51,gold,(12-p.swing)/7)}else if(S.shoot){
  c.save();c.translate(p.x,p.y-(p.slide?25:h*.48));c.rotate(p.aim)
  box(10,-6,51,12,ink);box(12,-5,47,4,S.gun===1?ice:gold)
@@ -398,8 +473,10 @@ function mark(){
  c.beginPath();c.arc(0,0,has(5)?151:113,-.95,.82);c.strokeStyle=accent[+tank];c.lineWidth=7;c.stroke();c.lineWidth=2;c.strokeStyle=paper;c.stroke();c.restore()}
 }
 function demon(e){
- let i=e.b?(stage>=40?stage-32:5):4,k=e.flash?7:e.charge?5:e.cd<20?4:e.cd>(e.b?101-region()*6:136)?5:runPose(frame)
- sprite(i,k,e.x,e.y,e.b?164:91,e.face,e.flash>4)
+ let i=e.b?(stage>=40?stage-32:5):e.role===2?5:4
+ let k=e.flash||abs(e.push)>1?7:e.charge?poseAt(3,2+floor(e.charge/3)%4):e.strike?poseAt(4,3+floor((12-e.strike)/3)):e.cd<20?4:e.y<610?poseAt(2,e.rising?2:5):movingPose(e)
+ if(e.charge){c.save();c.globalAlpha=.23;sprite(i,k,e.x-36*(e.travel||e.face),e.y,e.b?164:91,e.face);c.restore()}
+ sprite(i,k,e.x,e.y-(k===0?1.5*sin(frame*.085+i):0),e.b?164:91,e.face,e.flash>4)
  if(e.flash)streak(e.x,e.y-(e.b?66:42),-e.face,.72,accent[i],1-e.flash/6)
 }
 function arena(){
@@ -461,6 +538,7 @@ function menus(){
  let rows=[['A / D','Run left or right'],['SPACE','Jump • jump again beside a wall'],['S / ↓','Slide or drop through platforms'],['S + SPACE','Launch a running slide jump'],['SHIFT','Dash through the nearest foe'],['E','Ride a nearby cable • jump to exit'],['J / CLICK','Hold to attack the nearest enemy'],['Q','Mark • Switch sword and gun'],['R','Mark • Cycle purchased guns'],['M / I','Town map or collected abilities'],['ENTER','Start the next battle or retry'],['ESC','Pause or return']]
  rows.forEach(([k,v],i)=>{let x=67+592*floor(i/6),y=183+i%6*72;txt(k,x,y,18,gold);txt(v,x+143,y,19);box(x,y+22,543,1,'#41404c')})
  mid('Mark   K Stars / V Cloak      Zan   K Shockwave / G Slam / B Shield      Hold F to revive',640,583,18,ice)
+ txt('T   Order allies to attack or follow',674,641,19,gold)
  button(65,608,260,54,mute?'SOUND OFF':'SOUND ON',()=>{mute=!mute;sound(210,640)})
  button(349,608,282,54,'FULLSCREEN',()=>document.fullscreenElement?document.exitFullscreen():cv.requestFullscreen?.())
  }
@@ -480,7 +558,12 @@ function press(k){
  if(mode==='hunts'){if(k==='Escape')home(town);return}
  if(mode==='town'&&k==='KeyB')return go('hunts')
  if(mode==='studio'){if(k==='Escape')go('grid');return}
- if(mode==='grid'){if(k==='Escape')go(originMenu);return}
+ if(mode==='grid'){
+ if(page===4){
+ if(k==='Space')playMotion()
+ if(k==='ArrowLeft'||k==='ArrowRight')moveStep=((moveStep??floor(moveTime/6))+(k==='ArrowLeft'?7:1))%8
+ }
+ if(k==='Escape')go(originMenu);return}
  if(mode==='gear'){if(k==='Escape'||k==='KeyL')leaveKit();return}
  if(mode==='town'&&k==='KeyL')return go('gear')
  if(mode==='fight'&&practice&&k==='Enter')return home()
@@ -496,6 +579,7 @@ function press(k){
  if(k.startsWith('Shift'))dash()
  if(k==='Tab'){switchHero();advance(6)}
  if(!practice&&k==='KeyC')support(6);if(!practice&&k==='KeyX')support(7)
+ if(k==='KeyT')orderTeam()
  if(k==='KeyG')smash()
  if(k==='KeyB')fortress()
  if(k==='KeyK')shuriken()
@@ -514,7 +598,7 @@ window.onpointerup=()=>keys.Mouse=0
 let last=0,dt=0
 function draw(now){
  dt+=min(now-last,80);last=now
- while(dt>=1000/60){dt-=1000/60;t++;if(mode==='studio')clock+=slow?.5:1;if(timer)timer--;if(mode==='fight')tick()}
+ while(dt>=1000/60){dt-=1000/60;t++;if(mode==='grid'&&page===4&&moveStep===null)moveTime+=slow?.5:1;if(mode==='studio')clock+=slow?.5:1;if(timer)timer--;if(mode==='fight')tick()}
  buttons=[];box(0,0,1280,720,ink)
  if(mode==='loot')lootGrid();else if(mode==='lobby')lobby();else if(mode==='result')result();else if(mode==='atlas')atlas();else if(mode==='hunts')hunts();else if(mode==='gear')inventory();else if(mode==='grid')grid();else if(mode==='studio')gallery();else if(mode==='title')title();else if(mode==='town')townScreen();else if(mode==='fight')arena();else menus()
  if(timer){box(361,129,558,48,ink);mid(toast,640,160,18,gold)}
@@ -596,7 +680,7 @@ function inventory(){
  let x=501+i%2*368,y=180+floor(i/2)*200
  box(x,y,354,188,'#1b2435');sprite(id,0,x+62,y+153,114)
  txt(roster[id],x+132,y+41,24,accent[id]);txt(roles[id],x+132,y+71,17)
- txt(['Auto • Flash cut','Auto • Triple shot','Party heal • C','Party barrier • X'][i],x+132,y+98,16,gold)
+ txt(['T • Flash cut','T • Triple shot','Party heal • C','Party barrier • X'][i],x+132,y+98,16,gold)
  button(x+125,y+119,211,49,a[slot]===id?'Equipped':a.includes(id,3)?'Move here':'Equip',()=>equip(id),a[slot]===id)
  })
  }else{
@@ -605,6 +689,7 @@ function inventory(){
  }
 }
 function partySetup(){
+ engaged=false
  ward=wardCd=healCd=healGlow=0
  allies=S.kit.slice(3).filter(id=>id>=0).map((id,j)=>{
  let cap=(id===7?165:50)+5*(S.gifts||0)+2*(rank()-1)
@@ -870,11 +955,12 @@ function shock(){
 function abilities(){
  if(waveCD)waveCD--;if(wave)wave--
  for(let a of allies){
- if(frame<35||!a.hp||![2,3].includes(a.id))continue
+ if(!a.hp||![2,3].includes(a.id))continue
  if(a.special>0){a.special--;continue}
- let e=enemies.filter(e=>e.hp>0&&abs(e.x-a.x)<(a.id===2?270:700)).sort((u,v)=>v.hp-u.hp)[0]
+ if(!engaged)continue
+ let e=enemies.filter(e=>e.hp>0&&(!roaming||abs(e.x-p.x)<520)&&abs(e.x-a.x)<(a.id===2?270:700)).sort((u,v)=>v.hp-u.hp)[0]
  if(!e)continue
- a.strike=10;a.special=a.id===2?190:245
+ a.face=sign(e.x-a.x)||1;a.strike=10;a.special=a.id===2?190:245
  if(a.id===2){
  let from=a.x;a.x=clamp(e.x+52*sign(e.x-a.x),34,roaming?extent-34:1246)
  for(let i=0;i<14;i++)burst(from+(a.x-from)*i/14,570,ice,2)
@@ -1048,12 +1134,20 @@ function tray(){
  txt(key,x+58,y+26,15,gold);txt(n,x+58,y+48,15,white)
  meter(x+7,y+62,111,3,1-cd/maxCD,ice)
  })
+ if(allies.length&&!practice){
+ let hot=zoneBtn(1000,139,258,47,orderTeam)
+ frameBox(1000,139,258,47,hot?panels[2]:'#0c1426ee',engaged?gold:ice)
+ frameBox(1009,146,34,33,engaged?gold:ice);mid('T',1026,169,17,ink)
+ txt(engaged?'Attack':'Follow',1054,169,16,engaged?gold:ice)
+ txt(engaged?'Recall':'Attack',1244,169,16,white,'right')
+ mid('→',1152,169,18,muted)
+ }
  allies.forEach((a,i)=>{
  let x=827+i*173,y=637
  frameBox(x,y,164,70,panels[0]);badge(a.id,x+7,y+8,53)
  let cd=a.id===6?healCd:a.id===7?wardCd:a.special||0
  txt(a.name,x+68,y+21,16,accent[a.id]);meter(x+68,y+29,86,6,a.hp/a.cap,accent[a.id])
- txt(!a.hp?'F  Revive':(a.id===6?'C  ':a.id===7?'X  ':'Auto ')+(cd?Math.ceil(cd/60)+'s':'ready'),x+68,y+55,14,white)
+ txt(!a.hp?'F  Revive':!engaged&&a.id<6?'Follow':(a.id===6?'C  ':a.id===7?'X  ':'T  ')+(cd?Math.ceil(cd/60)+'s':'ready'),x+68,y+55,14,white)
  if(a.id>=6)zoneBtn(x,y,164,70,()=>support(a.id))
  })
  let hot=zoneBtn(1175,637,91,70,()=>press('Tab'))
@@ -1064,8 +1158,9 @@ let page=0,originMenu='title'
 function openGrid(){originMenu=mode;page=0;go('grid')}
 function collection(){
  panelBG();ser('Sprite grid',42,65,43);button(42,72,213,28,'Loot grid   Y',()=>openLoot())
- ;['Roster','All frames','Equipment','World'].forEach((n,i)=>button(330+i*175,25,164,49,n,()=>page=i,page===i))
+ ;['Roster','All frames','Equipment','World','Movement'].forEach((n,i)=>button(295+i*150,25,142,49,n,()=>{page=i;moveStep=null;moveTime=0},page===i))
  button(1047,25,193,49,'Back   /   Esc',()=>go(originMenu))
+ if(page===4)return motionGrid()
  if(!page){
  roster.forEach((n,i)=>{
  let x=40+i%5*242,y=103+floor(i/5)*287,f=accent[i]
