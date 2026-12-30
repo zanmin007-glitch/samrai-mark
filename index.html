@@ -216,7 +216,7 @@ function sky(r,j){skyline(r,j,roaming?cam:0)}
 function townScreen(){
  sky(town,2);box(0,0,1280,120,'#090c17de')
  ser(towns[town],48,54,38);txt('TOWN  '+num(town+1)+'    /    '+'BOSSES  '+pathBoss.filter(b=>cleared(b.id)).length+' / 52',50,89,16,gold)
- button(389,35,211,53,'EQUIPMENT   L',()=>go('gear'),true);txt(S.coin+' G',735,68,21,gold,'right');button(750,36,155,48,'BOSSES   M',()=>go('map'));button(916,36,155,48,'SKILLS   I',()=>go('skills'));button(1082,36,155,48,'WORLD   W',()=>wander(hamlet(town)),true)
+ button(389,35,211,53,'FIELD KIT   L',()=>openPack(),true);txt(S.coin+' G',735,68,21,gold,'right');button(750,36,155,48,'BOSSES   M',()=>go('map'));button(916,36,155,48,'SKILLS   I',()=>go('skills'));button(1082,36,155,48,'WORLD   W',()=>wander(hamlet(town)),true)
  for(let i=0;i<4;i++){
  let x=190+i*300;let hot=zoneBtn(x-130,133,260,212,()=>{npc=i;timer=0})
  frameBox(x-130,133,260,212,hot?panels[2]:panels[0],i===npc?red:muted);icon(16+i+town%2*4,x,239,205)
@@ -237,7 +237,7 @@ function townScreen(){
  txt(objective(),814,507,22,white);txt(directions(area),814,540,16,ice)
  button(814,561,399,64,q!=null?(S.tasks[q]!=null&&S[goals[q%5]]-S.tasks[q]<counts[q%5]?'GO TO FIELD':'VIEW QUEST')+'    /    ENTER':'CHOOSE BOSS    /    ENTER',questRoute,true)
  }
- button(53,649,186,50,'Loot grid   Y',()=>openLoot());txt(xpText(),256,682,17,gold);button(413,649,249,50,'HOOK DOJO',training);button(673,649,231,50,'SPRITE GRID',openGrid);button(915,649,305,50,'SPIRIT HUNTS   /   B',()=>go('hunts'),true)
+ button(53,649,186,50,'Loot grid   Y',()=>openLoot());txt(xpText(),256,682,17,gold);button(413,649,249,50,'QUEST TRAVEL   O',()=>openPack(3));button(673,649,231,50,'SPRITE GRID',openGrid);button(915,649,305,50,'SPIRIT HUNTS   /   B',()=>go('hunts'),true)
 }
 function setupStage(n){resistCarry=0;match=null;wave=waveCD=punch=0;roaming=false;
  practice=false;freeze=0;partySetup();veil=fadeCD=stars=progress=0;rescue=null;tank=false;health=[hpMax(false),hpMax(true)];armor=[protection(false),protection(true)];stored=guard=crouch=slam=quake=repair=0;stage=n;frame=shake=chain=combo=0;cinema=80;go('fight')
@@ -584,6 +584,8 @@ function press(k){
  if(mode==='title'&&k==='KeyA')return go('lobby')
  if(mode==='lobby'){if(k==='Escape')go('title');if(k==='Enter')beginMatch(0);return}
  if(mode==='result'){if(k==='Escape')go('lobby');if(k==='Enter')again();return}
+ if(k==='KeyO'&&(mode==='town'||mode==='atlas'||mode==='fight'&&roaming))return openPack(3)
+ if(k==='KeyL'&&(mode==='title'||mode==='town'||mode==='atlas'||mode==='fight'&&!practice&&!match))return openPack()
  if(mode==='atlas'){if(k==='Escape'||k==='KeyM')go('fight');return}
  if(mode==='fight'&&roaming){if(k==='KeyM')return openAtlas();if(k==='Enter')return interact()}
  if(mode==='town'&&k==='KeyW')return wander(hamlet(town))
@@ -598,13 +600,16 @@ function press(k){
  if(k==='ArrowLeft'||k==='ArrowRight')moveStep=((moveStep??floor(moveTime/6))+(k==='ArrowLeft'?7:1))%8
  }
  if(k==='Escape')go(originMenu);return}
- if(mode==='gear'){if(k==='Escape'||k==='KeyL')leaveKit();return}
- if(mode==='town'&&k==='KeyL')return go('gear')
+ if(mode==='gear'){
+ if(k==='Escape'||k==='KeyL'||k==='KeyO'&&kitTab===3)closePack()
+ else if(k==='KeyO'&&(kitBack==='town'||kitBack==='atlas'||kitBack==='fight'&&roaming))choosePage(3)
+ return}
+ 
  if(mode==='fight'&&practice&&k==='Enter')return leaveDojo()
  if(k==='Escape'){if(mode==='fight')pause();else if(mode==='pause')go('fight');else if(mode==='town')go('title');else if(['map','skills','help'].includes(mode))closeMenu();else if(mode!=='title')home();return}
  if(k==='KeyH'&&['title','town','pause'].includes(mode))return help()
  if(k==='Enter'){
- if(mode==='title')start();else if(mode==='town'){if(npc<2)questRoute();else say('Choose an item with the mouse')}else if(mode==='lose')bossEntry(stage,gate);else if(mode==='win')exitBattle();else if(mode==='pause')go('fight');return}
+ if(mode==='title')start();else if(mode==='town'){if(npc<2){let q=questIndex(town);if(q===town*2+npc&&S.tasks[q]!=null&&S[goals[q%5]]-S.tasks[q]>=counts[q%5])quest();else questRoute()}else say('Choose an item with the mouse')}else if(mode==='lose')bossEntry(stage,gate);else if(mode==='win')exitBattle();else if(mode==='pause')go('fight');return}
  if(mode==='town'){if(k==='KeyM')go('map');if(k==='KeyI')go('skills')}
  if(mode!=='fight')return
  cinema=0
@@ -636,7 +641,11 @@ function draw(now){
  while(dt>=1000/60){dt-=1000/60;t++;if(mode==='grid'&&page===4&&moveStep===null)moveTime+=slow?.5:1;if(mode==='studio')clock+=slow?.5:1;if(timer)timer--;if(mode==='fight')tick()}
  buttons=[];box(0,0,1280,720,ink)
  if(mode==='talk')dialogue();else if(mode==='loot')lootGrid();else if(mode==='lobby')lobby();else if(mode==='result')result();else if(mode==='atlas')atlas();else if(mode==='hunts')hunts();else if(mode==='gear')inventory();else if(mode==='grid')grid();else if(mode==='studio')gallery();else if(mode==='title')title();else if(mode==='town')townScreen();else if(mode==='fight')arena();else menus()
- if(mode==="fight")trailHUD()
+ if(mode==="fight"){
+ trailHUD()
+ if(!practice&&!match)button(182,roaming?155:315,150,32,'L   Field kit',()=>openPack())
+ if(roaming)button(1000,241,258,40,'O   Quest travel',()=>openPack(3))
+ }
  syncSong()
  if(mode==='fight')button(18,practice?141:roaming?117:277,147,32,'Music '+(S.music?'on':'off')+'   U',musicSwitch)
  if(timer){box(361,129,558,48,ink);mid(toast,640,160,18,gold)}
@@ -682,42 +691,128 @@ function equip(id){
  if(slot===0&&id>=0)S.shoot=false
  save();sound(300,890)
 }
-function inventory(){
- panelBG();ser('Equipment',55,77,47)
- txt('LV '+rank()+'     •     '+S.xp+' XP     •     '+S.coin+' gold',386,69,17,gold)
- button(794,33,185,54,'Loot grid   Y',()=>openLoot());button(998,33,229,54,'BACK    /    ESC',()=>leaveKit())
- let a=S.kit
- ;['Blade','Firearm','Armor','Ally 1','Ally 2'].forEach((name,j)=>{
- let y=140+j*94,id=a[j],hot=zoneBtn(55,y,415,83,()=>slot=j)
- frameBox(55,y,415,83,hot?panels[2]:j===slot?'#49302e':panels[1],j===slot?red:'#45536c')
- if(id<0)mid('+',102,y+51,33,muted);else if(j>=3)badge(id,69,y+10,63);else icon(j===0?0:j===1?1+id:4+id,100,y+42,72)
- txt(name.toUpperCase(),153,y+28,14,gold);txt(label(j,id),153,y+60,22);txt('›',435,y+51,30,muted)
+let kitTab=0,kitBack='town',bench=new Map()
+const kitFrame=document.createElement('canvas')
+kitFrame.width=1280;kitFrame.height=720
+const slotNames=['Katana','Firearm','Armor','Ally 1','Ally 2','Fang','Aegis','Wing','Crown','Heart','Prism']
+function choosePage(i){
+ kitTab=i;slot=[0,2,5,0][i];buttons=[]
+}
+function openPack(i=0){
+ if(mode==='gear'){choosePage(i);return}
+ kitBack=mode
+ if(roaming)checkpoint()
+ kitFrame.getContext('2d').drawImage(cv,0,0)
+ choosePage(i);go('gear')
+}
+function closePack(){
+ if(kitBack==='fight'||kitBack==='atlas'){
+ for(let j=0;j<2;j++)armor[j]=min(armor[j],protection(!!j))
+ for(let a of allies)bench.set(a.id,a)
+ allies=S.kit.slice(3).filter(id=>id>=0).map((id,j)=>{
+ let a=bench.get(id)||makeAlly(id,j)
+ if(!allies.includes(a)){a.x=clamp(p.x-65*(j+1),25,roaming?extent-25:1255);a.prevX=a.x}
+ return a
  })
- txt('Mark owns the blade and gun slots.',55,657,18)
- button(500,603,280,60,'UNEQUIP SLOT',()=>equip(-1))
- button(800,603,423,60,'SAVE & RETURN',()=>leaveKit(),true)
- let items=slot===0?swords.map((_,j)=>j).filter(i=>i<=S.blade):slot===1?[0,1,2].filter(i=>S.level[i]>=0):slot===2?(rank()>=3?[0,1]:[0]):[2,3,6,7]
- txt(['KATANAS','GUNS','BODY ARMOR','PARTY GRID','PARTY GRID'][slot],506,157,18,gold)
- if(slot>=3){
- items.forEach((id,i)=>{
- let x=501+i%2*368,y=180+floor(i/2)*200
- box(x,y,354,188,'#1b2435');sprite(id,0,x+62,y+153,114)
- txt(roster[id],x+132,y+41,24,accent[id]);txt(roles[id],x+132,y+71,17)
- txt(['T • Flash cut','T • Triple shot','Party heal • C','Party barrier • X'][i],x+132,y+98,16,gold)
- button(x+125,y+119,211,49,a[slot]===id?'Equipped':a.includes(id,3)?'Move here':'Equip',()=>equip(id),a[slot]===id)
- })
- }else{
- items.forEach((id,i)=>{let x=500+i%3*244,y=187+floor(i/3)*116;icon(slot===0?0:slot===1?1+id:4+id,x+29,y+29,56);button(x+60,y,174,59,label(slot,id),()=>equip(id),a[slot]===id);mid(slot===0?(28+id*7)+' attack':slot===1?gunDamage(id,S.level[id])+' DMG':(35+id*30+5*S.plating)+' / '+(90+id*30+5*S.plating)+' armor',x+117,y+85,16,gold)})
- txt(['Forge new blades in town. An empty slot uses fists.','Buy and upgrade guns in town.','Heavy plates unlock at level 3.'][slot],508,566,18)
+ if(!allies.includes(rescue)){rescue=null;progress=0}
  }
+ go(kitBack)
+}
+function makeAlly(id,j){
+ let cap=(id===7?165:50)+5*(S.gifts||0)+2*(rank()-1)
+ return {id,x:j?63:227,y:620,cap,hp:cap,cd:24,inv:0,face:1,name:roster[id],color:accent[id]}
+}
+const activeItem=j=>j<5?S.kit[j]:S.worn[j-5]
+function slotArt(j,id,x,y,d,dim=false){
+ if(id<0){mid('+',x,y+7,22,muted);return}
+ if(j>=5)gem(id,x,y,d,dim)
+ else if(j>=3)badge(id,x-d/2,y-d/2,d)
+ else{c.save();if(dim)c.globalAlpha=.44;if(j===0&&id>0)c.filter='hue-rotate('+(id*43)+'deg)';icon(j===0?0:j===1?1+id:4+id,x,y,d);c.restore()}
+}
+function kitItems(j){
+ if(j===0)return swords.map((_,i)=>i).filter(i=>i<=S.blade)
+ if(j===1)return [0,1,2].filter(i=>S.level[i]>=0)
+ if(j===2)return rank()>=3?[0,1]:[0]
+ if(j<5)return [2,3,6,7]
+ return tiers.map((_,i)=>(j-5)*6+i)
+}
+function switchItem(j,id){
+ if(mode!=='gear'||slot!==j||!kitItems(j).includes(id))return
+ if(j>=5){if(!S.drops[id])return;pick=id;wear()}
+ else equip(activeItem(j)===id?-1:id)
+ buttons=[]
+}
+function kitName(j,id){
+ if(id<0)return 'Empty'
+ return j>=5?tiers[id%6]+' '+charms[j-5]:label(j,id)
+}
+function kitStat(j,id){
+ if(j>=5)return effectsOf(id)
+ if(j>=3)return roles[id]+'  •  '+({2:'Cut',3:'Volley',6:'Heal',7:'Shield'})[id]
+ if(j===2)return (35+id*30+5*S.plating)+' / '+(90+id*30+5*S.plating)+' armor'
+ return (j===0?28+id*7:gunDamage(id,S.level[id]))+' damage'
+}
+function inventory(){
+ c.drawImage(kitFrame,0,0);box(0,0,1280,720,'#030815ba')
+ frameBox(182,72,916,576,'#0c1423','#64758a')
+ ser('Field kit',207,118,33)
+ txt('Lv '+rank()+'     •     '+S.coin+' gold',390,112,17,gold)
+ button(931,87,145,40,'Close   Esc',closePack)
+ let travel=kitBack==='town'||kitBack==='atlas'||kitBack==='fight'&&roaming
+ let tabs=['Weapons','Equipment','Accessories']
+ if(travel)tabs.push('Quest travel   O')
+ tabs.forEach((n,i)=>button(206+i*219,144,211,43,n,()=>choosePage(i),i===kitTab))
+ if(kitTab===3)return journal()
+ let rows=[[0,1],[2,3,4],[5,6,7,8,9,10]][kitTab]
+ txt('EQUIPPED',207,218,14,gold)
+ txt(slotNames[slot].toUpperCase()+'   /   '+(slot>=5?'BOSS RELICS':slot<2?'MARK':'PARTY'),467,218,14,gold)
+ rows.forEach((j,i)=>{
+ let y=230+i*61,id=activeItem(j),hot=zoneBtn(206,y,244,55,()=>{slot=j;buttons=[]})
+ frameBox(206,y,244,55,hot?panels[2]:slot===j?'#343245':panels[1],slot===j?gold:'#40516b')
+ slotArt(j,id,235,y+27,42)
+ txt(slotNames[j],266,y+20,14,muted)
+ txt(kitName(j,id),266,y+41,16,id<0?muted:white)
+ })
+ let ownedIds=kitItems(slot)
+ let display=slot===0?swords.map((_,i)=>i):slot===1?[0,1,2]:slot===2?[0,1]:ownedIds
+ display.forEach((id,i)=>{
+ let x=467+i%3*205,y=230+floor(i/3)*121,owned=ownedIds.includes(id)&&(slot<5||S.drops[id]>0),on=activeItem(slot)===id
+ let f=on?ice:!owned?muted:slot>=5?hues[id%6]:gold
+ frameBox(x,y,197,114,on?'#12343d':panels[1],on?ice:'#43546a')
+ slotArt(slot,id,x+31,y+27,46,!owned)
+ let title=!owned&&slot===1?guns[id]:kitName(slot,id),stat=!owned&&slot===1?gunDamage(id,0)+' base damage':kitStat(slot,id)
+ txt(title,x+60,y+27,min(16,130/(title.length*.58)),f)
+ mid(stat,x+99,y+63,min(14,180/(stat.length*.55)),owned?white:muted)
+ if(owned)button(x+9,y+72,179,34,on?'Unequip':slot===3||slot===4?S.kit.includes(id,3)?'Move here':'Equip':'Equip',()=>switchItem(slot,id),!on)
+ else mid(['Visit forge','Visit gunsmith','Requires Lv 3'][slot]||'Undiscovered',x+98,y+95,15,muted)
+ })
+ let note=slot>=5?'One per type. Defeat bosses to collect more.':slot>=3?'Choose an ally to fill this party slot.':slot===2?'Armor values show Mark / Zan. Heavy plates unlock at Lv 3.':slot===1?'Buy and upgrade firearms in town.':'Forge blades in town. An empty slot uses fists.'
+ txt(note,207,623,16,muted)
+ button(880,598,195,37,'Relic vault   Y',()=>openLoot())
+}
+function journal(){
+ let quests=towns.map((name,r)=>{
+ let id=questIndex(r),k=id%5,active=id!=null&&S.tasks[id]!=null,v=active?min(counts[k],S[goals[k]]-S.tasks[id]):0
+ return {name,r,id,k,active,v,ready:active&&v===counts[k]}
+ }).sort((a,b)=>Number(b.ready)-Number(a.ready)||Number(b.active)-Number(a.active))
+ txt('Ready quests appear first. Travel to the giver, then press Enter to claim your reward.',207,219,16,ice)
+ quests.forEach(({name,r,id,k,active,v,ready},i)=>{
+ let x=206+i%2*438,y=235+floor(i/2)*98,done=id==null
+ frameBox(x,y,428,88,ready?'#12343d':panels[1],ready?ice:'#40516b')
+ txt(name+(done?'':'   /   '+localName(r,id%2)),x+15,y+31,19,ready?ice:paper)
+ txt(done?'Both quests completed':verbs[k]+'   '+v+' / '+counts[k],x+15,y+61,16,muted)
+ button(x+255,y+20,158,48,done?'Visit town':ready?'Go to turn-in':active?'Go to field':'Meet NPC',()=>{
+ if(active&&!ready)return wander(hamlet(r))
+ S.pos=hamlet(r);if(!S.visits.includes(r))S.visits.push(r)
+ home(r);if(!done)npc=id%2
+ },ready)
+ })
 }
 function partySetup(){
  engaged=false
  ward=wardCd=healCd=healGlow=0
- allies=S.kit.slice(3).filter(id=>id>=0).map((id,j)=>{
- let cap=(id===7?165:50)+5*(S.gifts||0)+2*(rank()-1)
- return {id,x:j?63:227,y:620,cap,hp:cap,cd:24,inv:0,face:1,name:roster[id],color:accent[id]}
- })
+ bench.clear()
+ allies=S.kit.slice(3).filter(id=>id>=0).map(makeAlly)
 }
 function support(id){
  let a=allies.find(b=>b.id===id&&b.hp>0)
@@ -950,7 +1045,7 @@ function openAtlas(){checkpoint();go('atlas')}
 function atlas(){
  box(0,0,1280,720,ink);ser('The Ember Road',55,77,46)
  txt('Current region   /   '+towns[regional]+'      •      '+S.visits.length+' of 8 towns discovered',58,121,19,gold)
- button(755,36,225,56,'BOSSES    /    P',()=>go('map'),true);button(1005,36,225,56,'BACK    /    M',()=>go('fight'))
+ button(522,36,214,56,'QUESTS    /    O',()=>openPack(3));button(755,36,225,56,'BOSSES    /    P',()=>go('map'),true);button(1005,36,225,56,'BACK    /    M',()=>go('fight'))
  for(let i=0;i<8;i++){
  let x=50+i%4*300,y=163+floor(i/4)*207,f=colors[i]
  frameBox(x,y,280,190,panels[0],i===regional?ice:biomes[i][7]);c.save();c.beginPath();c.rect(x+3,y+4,274,94);c.clip();c.translate(x+3,y-32);c.scale(274/1280,.21);skyline(i,0,i*320);c.restore();box(x+3,y+4,274,94,'#080f225e');box(x+3,y+4,274,37,'#080f22a1')
@@ -1041,7 +1136,7 @@ function lobby(){
  txt('Mark / Zan',85,616,24)
  let ids=partyIds()
  ids.forEach((id,i)=>{let x=365+i*308;sprite(id,0,x,654,112);txt(roster[id],x+55,585,24,accent[id]);txt(['Flash cut','Triple shot','','','Party heal • C','Barrier • X'][id-2],x+55,620,18)})
- button(957,572,235,54,'CHANGE PARTY',()=>{slot=3;fromLobby=true;go('gear')})
+ button(957,572,235,54,'CHANGE PARTY',()=>{openPack(1);slot=3})
 }
 let fromLobby=false
 function partyIds(){return [...new Set([...S.kit.slice(3).filter(n=>n>=0),2,3])].slice(0,2)}
@@ -1244,7 +1339,7 @@ function mainMenu(){
  icon(id,x+39,y+38,67);txt(n,x+80,y+46,22,white)
  if(k)txt(k,x+265,y+45,13,i===0?paper:gold,'right')
  })
- button(504,629,126,54,'Loot   Y',()=>openLoot());badge(0,56,628,52);txt('LV '+rank()+'   /   '+towns[sector(S.pos)],123,647,17,white);meter(123,661,222,6,rank()===44?1:S.xp%100/100,ice)
+ button(504,629,126,54,'Field kit   L',()=>openPack());badge(0,56,628,52);txt('LV '+rank()+'   /   '+towns[sector(S.pos)],123,647,17,white);meter(123,661,222,6,rank()===44?1:S.xp%100/100,ice)
  txt(xpText(),123,687,14,muted);icon(14,416,654,46);txt(''+S.coin,444,662,20,gold)
 }
 
@@ -1837,7 +1932,7 @@ function regen(){
 function trailHUD(){
  let x=roaming||practice?182:177,y=roaming?117:practice?141:277
  button(x,y,150,32,p.rollCD?'Dodge  '+(p.rollCD/60).toFixed(1)+'s':'Z   Dodge',()=>press('KeyZ'))
- if(p.hp>0&&p.hp<floor(hpMax()*.3)){box(17,practice?180:roaming?226:317,180,26,ink);mid('Regen   +3% per sec',107,practice?199:roaming?245:336,15,'#91ffbf')}
+ if(p.hp>0&&p.hp<floor(hpMax()*.3)){box(17,practice?180:roaming?230:355,180,26,ink);mid('Regen   +3% per sec',107,practice?199:roaming?245:336,15,'#91ffbf')}
  if(p.glow)mid('+'+p.recovered+' HP',clamp(p.x-(roaming?cam:0),50,1220),max(201,p.y-134),19,'#89ffb1')
  if(roaming)button(1000,194,258,40,'N    Talk to '+guideName(regional),talk)
 }
