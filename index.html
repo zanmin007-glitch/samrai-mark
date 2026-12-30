@@ -331,7 +331,7 @@ function townScreen(){
  txt(objective(),814,507,22,white);txt(directions(area),814,540,16,ice)
  button(814,561,399,64,q!=null?(S.tasks[q]!=null&&S[goals[q%5]]-S.tasks[q]<counts[q%5]?q%5===3?'GO TO FIELD':'BOSS GRID':'VIEW QUEST')+'    /    ENTER':'CHOOSE BOSS    /    ENTER',questRoute,true)
  }
- button(53,649,186,50,'Inventory   Y',()=>openLoot());txt(xpText(),256,682,17,gold);button(413,649,249,50,'QUESTS   O',()=>openPack(3));button(673,649,231,50,'SPRITE GRID',openGrid);button(915,649,305,50,'SPIRIT HUNTS   /   B',()=>go('hunts'),true)
+ button(53,649,186,50,'Inventory   Y',()=>openLoot());txt(xpText(),256,682,17,gold);button(413,649,249,50,'QUESTS   O',()=>openPack(3));button(673,649,231,50,'PORTALS',openPortals);button(915,649,305,50,'SPIRIT HUNTS   /   B',()=>go('hunts'),true)
 }
 function setupStage(n){resistCarry=0;match=null;wave=waveCD=punch=0;roaming=false;
  practice=false;freeze=0;partySetup();veil=fadeCD=stars=progress=0;rescue=null;tank=summoner=false;packCD=packTime=shield=0;health=[hpMax(false),hpMax(true),hpMax(false)];armor=[protection(false),protection(true),protection(false)];stored=guard=crouch=slam=quake=repair=0;stage=n;frame=shake=chain=combo=0;cinema=80;go('fight')
@@ -668,6 +668,11 @@ function menus(){
 function closeMenu(){go(mode==='help'?back:mode==='map'?mapFrom:'town')}
 function press(k){
  if(k==='KeyU')return musicSwitch()
+ if(mode==='portals'){
+ if(k==='Escape')go(portalBack)
+ else if(/^(Digit|Numpad)[1-8]$/.test(k))travelPortal(+k.at(-1)-1)
+ return
+ }
  if(mode==='fight'&&practice){
  if(k==='Escape')return
  if(k==='Tab'&&lesson<6)return say('Follow the highlighted lesson')
@@ -746,7 +751,7 @@ function draw(now){
  dt+=min(now-last,80);last=now
  while(dt>=1000/60){dt-=1000/60;t++;if(mode==='grid'&&page===4&&moveStep===null)moveTime+=slow?.5:1;if(mode==='studio')clock+=slow?.5:1;if(timer)timer--;if(mode==='fight')tick()}
  buttons=[];box(0,0,1280,720,ink)
- if(mode==='talk')dialogue();else if(mode==='loot')lootGrid();else if(mode==='lobby')lobby();else if(mode==='result')result();else if(mode==='atlas')atlas();else if(mode==='hunts')hunts();else if(mode==='gear')inventory();else if(mode==='grid')grid();else if(mode==='studio')gallery();else if(mode==='title')title();else if(mode==='town')townScreen();else if(mode==='fight')arena();else menus()
+ if(mode==='talk')dialogue();else if(mode==='loot')lootGrid();else if(mode==='lobby')lobby();else if(mode==='result')result();else if(mode==='atlas'||mode==='portals')atlas();else if(mode==='hunts')hunts();else if(mode==='gear')inventory();else if(mode==='grid')grid();else if(mode==='studio')gallery();else if(mode==='title')title();else if(mode==='town')townScreen();else if(mode==='fight')arena();else menus()
  if(mode==="fight"){
  trailHUD();wolfHUD()
  if(!practice&&!match)button(182,roaming?155:315,150,32,'L   Field kit',()=>openPack())
@@ -1025,6 +1030,7 @@ function siphon(amount,rate=.15){
 
 // World coordinates are shared by physics, landmarks and both maps.
 const span=4300,extent=span*8,road=[],bridges=[],patrols=[]
+const portalX=i=>i*span+145
 const hamlet=i=>i*span+450,sector=x=>clamp(floor(x/span),0,7)
 let roaming=false,cam=0,gate=null,regional=0
 S.clears??=Array.from({length:S.won},(_,i)=>i)
@@ -1036,6 +1042,7 @@ function nextStage(){let n=foes.findIndex((_,i)=>i<40&&!cleared(i));return n<0?3
 for(let i=0;i<8;i++){
  let b=i*span
  road.push({type:'town',id:i,x:hamlet(i),y:620,name:towns[i]})
+ road.push({type:'portal',id:i,x:portalX(i),y:620,name:'Portal network'})
  for(let j=0;j<5;j++){
  let x=b+1150+j*655,id=i*5+j,y=435-38*((i+j)%3)
  road.push({type:'gate',id,x,y:620,name:foes[id]})
@@ -1089,6 +1096,7 @@ function interact(){
  let a=nearby()
  if(!a)return say('Stand by a town or a gate to enter.')
  checkpoint()
+ if(a.type==='portal')return openPortals()
  if(a.type==='town')home(a.id)
  else bossEntry(a.id,a.x)
 }
@@ -1102,6 +1110,7 @@ function land(){
  for(let a of road){
  if(a.x>stop||!activePoint(a)||abs(a.x-cam-640)>1020)continue
  let x=a.x,i=sector(x),f=colors[i]
+ if(a.type==='portal'){drawPortal(x,i);continue}
  if(a.type==='town'){
  tile(i,5,x-144,300,288,320);for(let side of [-1,1]){tile(i,4,x+side*204-115,390,230,230);tile(i,6,x+side*135-32,534,64,86)}
  }else if(a.type==='gate'){
@@ -1131,6 +1140,7 @@ function navigation(){
  let x=X(a.x)
  if(a.type==="gate"&&current().a?.id===a.id){poly(gold,x-5,56,x+5,56,x,64)}
  if(a.type==='town'){box(x-5,70,10,12,gold);poly(gold,x-9,71,x,62,x+9,71)}
+ else if(a.type==='portal')portalMark(x,66)
  else if(a.type==='relic')dot(x,Y(a.y),3,gold)
  else{let f=cleared(a.id)?'#72f5ac':'#e4a3ff';box(x-5,73,2,9,f);box(x+3,73,2,9,f);box(x-7,71,14,3,f)}
  }
@@ -1147,26 +1157,35 @@ function navigation(){
 }
 function openAtlas(){checkpoint();go('atlas')}
 function atlas(){
- box(0,0,1280,720,ink);ser('The Ember Road',55,77,46)
- txt('Current region   /   '+towns[regional]+'      •      '+S.visits.length+' of 8 towns discovered',58,121,19,gold)
- button(522,36,214,56,'QUESTS    /    O',()=>openPack(3));button(755,36,225,56,'BOSSES    /    P',()=>go('map'),true);button(1005,36,225,56,'BACK    /    M',()=>go('fight'))
+ let links=mode==='portals',origin=links?portalFrom:regional
+ box(0,0,1280,720,ink);ser(links?'World portals':'The Ember Road',55,77,46)
+ txt(links?'From '+towns[origin]+'    •    Choose a town with keys 1–8 or click a portal.':'Current region   /   '+towns[regional]+'      •      '+S.visits.length+' of 8 towns discovered',58,121,19,gold)
+ if(links){button(1005,36,225,56,'BACK    /    ESC',()=>go(portalBack));if(!S.trained)button(750,36,225,56,'Start tutorial',training,true)}
+ else{button(522,36,214,56,'QUESTS    /    O',()=>openPack(3));button(755,36,225,56,'BOSSES    /    P',()=>go('map'),true);button(1005,36,225,56,'BACK    /    M',()=>go('fight'))}
  for(let i=0;i<8;i++){
  let x=50+i%4*300,y=163+floor(i/4)*207,f=colors[i]
- frameBox(x,y,280,190,panels[0],i===regional?ice:biomes[i][7]);c.save();c.beginPath();c.rect(x+3,y+4,274,94);c.clip();c.translate(x+3,y-32);c.scale(274/1280,.21);skyline(i,0,i*320);c.restore();box(x+3,y+4,274,94,'#080f225e');box(x+3,y+4,274,37,'#080f22a1')
- txt('Ch. '+num(i+1)+'   '+towns[i],x+15,y+34,21,i===regional?ice:paper)
+ frameBox(x,y,280,190,panels[0],i===origin?ice:biomes[i][7]);c.save();c.beginPath();c.rect(x+3,y+4,274,94);c.clip();c.translate(x+3,y-32);c.scale(274/1280,.21);skyline(i,0,i*320);c.restore();box(x+3,y+4,274,94,'#080f225e');box(x+3,y+4,274,37,'#080f22a1')
+ txt('Ch. '+num(i+1)+'   '+towns[i],x+15,y+34,21,i===origin?ice:paper)
  let X=u=>x+15+(u-i*span)/span*250
  for(let z=0;z<10;z++)tile(i,0,x+15+25*z,y+82,25,17)
  for(let a of road.filter(a=>sector(a.x)===i&&activePoint(a))){
  let u=X(a.x)
  if(a.type==='relic')dot(u,y+63,4,gold)
+ else if(a.type==='portal')portalMark(u,y+70,.85)
  else if(a.type==='town')tile(i,5,u-14,y+52,28,30)
  else {tile(i,11,u-10,y+62,20,20);dot(u,y+82,3,cleared(a.id)?'#72f5ac':'#e4a3ff')}
  }
- if(i===regional){let u=X(p.x);poly(ice,u-7,y+49,u+7,y+49,u,y+61)}
+ if(i===origin){let u=X(links?portalX(i):p.x);poly(ice,u-7,y+49,u+7,y+49,u,y+61)}
  mid(pathBoss.filter(b=>sector(b.x)===i&&cleared(b.id)).length+' / '+pathBoss.filter(b=>sector(b.x)===i).length+' gates cleared',x+140,y+116,16)
- button(x+11,y+131,258,46,'Travel to town',()=>wander(hamlet(i)),i===regional)
+ if(links&&!S.trained){portalMark(x+60,y+153,1.4);mid('Linked portal  '+num(i+1),x+159,y+159,17,ice)}
+ else button(x+11,y+131,258,46,links?(i+1)+'    /    Enter portal':'Travel to town',()=>travelPortal(i,!links),i===origin)
  }
- mid('▼  You      •      Gold  Shards      •      Purple  Boss gates      •      Green  Cleared      •      Red  Enemies',640,619,17,ice)
+ if(links){
+ mid(S.trained?'All eight portals are linked in both directions.':'Complete the tutorial once to use all eight portals.',640,620,20,ice)
+ mid('Find the glowing blue ring just west of each town. Press Enter to choose a destination.',640,665,17,paper)
+ return
+ }
+ mid('▼  You      •      Gold  Shards      •      Purple  Boss gates      •      Green  Cleared      •      Blue  Portals',640,619,17,ice)
  mid(objective()+'     •     '+directions(current().r),640,665,19)
 }
 window.addEventListener('pagehide',checkpoint)
@@ -1183,6 +1202,55 @@ function chapterGuide(){
  c.save();c.translate(x,329);if(arrived)c.rotate(pi/2);else c.scale(dir,1)
  poly(gold,-17,-5,1,-5,1,-15,19,0,1,15,1,5,-17,5);c.restore()
  return next
+}
+
+// Each town has one two-way portal, just west of its entrance.
+function portalMark(x,y,size=1){
+ c.save();c.translate(x,y);c.scale(size,size)
+ dot(0,0,8,'#0c1634');dot(0,0,6,ice);dot(0,0,4,'#2a3278');dot(0,0,2,white)
+ c.restore()
+}
+function drawPortal(x,i){
+ let close=abs(p.x-x)<132&&p.y>465
+ c.save();c.translate(x,539)
+ let glow=c.createRadialGradient(0,0,6,0,0,100)
+ glow.addColorStop(0,'#9d7aff99');glow.addColorStop(.72,'#63f8ff55');glow.addColorStop(1,'#89cdff00')
+ box(-108,-108,216,216,glow)
+ box(-71,66,142,15,ink);box(-60,66,120,3,ice)
+ c.scale(.73,1);dot(0,0,74,'#0a122b');dot(0,0,70,'#55cffd');dot(0,0,66,'#17164b')
+ for(let n=0;n<4;n++){
+ let a=(t*.012+n*.25)%1
+ c.globalAlpha=.8*a;c.beginPath();c.arc(0,0,10+53*a,0,2*pi);c.strokeStyle=n%2?'#a695ff':ice;c.lineWidth=2+3*a;c.stroke()
+ }
+ c.globalAlpha=1
+ for(let n=0;n<18;n++){
+ let a=n*pi/9+t*.017,u=78*cos(a),v=78*sin(a)
+ poly(n%3?ice:white,u-4,v,u,v-5,u+4,v,u,v+5)
+ }
+ c.restore()
+ frameBox(x-85,419,170,32,ink,ice);mid(close?'ENTER  •  Portals':'World portal',x,441,16,ice)
+}
+let portalBack='title',portalFrom=0
+function openPortals(){
+ if(!['title','town','fight'].includes(mode)||mode==='fight'&&!roaming)return
+ portalBack=mode;portalFrom=mode==='title'?sector(S.pos):mode==='town'?town:regional
+ if(mode==='fight')checkpoint()
+ go('portals')
+}
+function travelPortal(i,atTown=false){
+ if(!Number.isInteger(i)||i<0||i>=8||!['portals','atlas'].includes(mode))return
+ if(!S.trained)return say('Complete the tutorial first.')
+ let x=atTown?hamlet(i):portalX(i)
+ if(mode==='atlas'||portalBack==='fight'){
+ Object.assign(p,{x,y:620,vx:0,vy:0,hook:null,ground:true,air:0,dash:0,roll:0,slide:0,lock:0,leap:null,wolf:null,swing:0,face:1})
+ crouch=quake=wave=0;bullets=[];sparks=[];enemies=[]
+ cam=clamp(x-480,0,extent-1280)
+ go('fight');worldStep()
+ }else wander(x)
+ allies.forEach((a,j)=>{a.prevX=a.x=x+84*(j+1);a.face=1})
+ if(!S.visits.includes(i))S.visits.push(i)
+ checkpoint();burst(x,555,ice,38);sound(410,1300,.36)
+ say('Chapter '+num(i+1)+'   •   '+towns[i])
 }
 
 
@@ -1582,7 +1650,7 @@ function mainMenu(){
  txt('T H E    E M B E R    R O A D',62,68,16,gold)
  c.save();c.translate(62,0);c.transform(1,-.036,-.075,1,13,0)
  ser('SAMRAI',0,183,108,white);ser('MARK',0,306,137,red);c.restore()
- ;[[24,!S.trained?'Training':'Open world','ENTER',start],[6,S.trained?'Team arena':'Arena locked','A',()=>go('lobby')],[15,S.trained?'Tutorial':'How to play','',S.trained?training:help],[25,S.trained?'Town':'Town locked','',()=>home(sector(S.pos))],[28,'Sprite grid','',openGrid],[31,'Boss grid','',()=>go('map')]].forEach(([id,n,k,fn],i)=>{
+ ;[[24,!S.trained?'Training':'Open world','ENTER',start],[6,S.trained?'Team arena':'Arena locked','A',()=>go('lobby')],[15,S.trained?'Tutorial':'How to play','',S.trained?training:help],[25,S.trained?'Town':'Town locked','',()=>home(sector(S.pos))],[11,'Portals','',openPortals],[31,'Boss grid','',()=>go('map')]].forEach(([id,n,k,fn],i)=>{
  let x=53+i%2*295,y=347+floor(i/2)*88,hot=zoneBtn(x,y,282,77,fn)
  frameBox(x,y,282,77,hot?'#394759':i===0?'#c53022':'#101928ed',hot?paper:i===0?red:'#566174')
  icon(id,x+39,y+38,67);txt(n,x+80,y+46,22,white)
