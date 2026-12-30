@@ -155,9 +155,9 @@ function townScreen(){
  box(780,444,2,198,'#40404a')
  let n=nextStage();txt('ARENA  '+num(n+1)+'    /    '+towns[floor(n/5)]+' '+places[n%5],818,476,16,gold);ser(foes[n],817,528,32)
  button(814,561,399,64,S.clears.length===40?'REPLAY FINALE':'FIGHT     /     ENTER   ›',()=>fight(n),true)
- txt('LV '+rank()+'   •   '+S.xp+' XP    /    '+(saveOK?'Autosave':'Session only'),54,687,18,gold);button(413,649,249,50,'ZIPLINE DOJO',training);button(673,649,231,50,'SPRITE GRID',openGrid);button(915,649,305,50,'SPIRIT HUNTS   /   B',()=>go('hunts'),true)
+ button(53,649,186,50,'Loot grid   Y',()=>openLoot());txt(xpText(),256,682,17,gold);button(413,649,249,50,'ZIPLINE DOJO',training);button(673,649,231,50,'SPRITE GRID',openGrid);button(915,649,305,50,'SPIRIT HUNTS   /   B',()=>go('hunts'),true)
 }
-function fight(n){match=null;wave=waveCD=punch=0;roaming=false;
+function fight(n){resistCarry=0;floatingLoot=[];match=null;wave=waveCD=punch=0;roaming=false;
  practice=false;freeze=0;partySetup();veil=fadeCD=stars=progress=0;rescue=null;tank=false;health=[hpMax(false),hpMax(true)];armor=[protection(false),protection(true)];stored=guard=crouch=slam=quake=repair=0;stage=n;frame=shake=chain=combo=0;cinema=80;go('fight')
  p={x:134,y:620,vx:0,vy:0,hp:health[0],face:1,ground:true,cd:0,inv:0,dash:0,rest:0,slide:0,air:0,zip:0,revive:has(7),swing:0,aim:0,lock:0}
  drainTime=leech=0;let h=n>=40?550+55*rank():330+n*60+(n%5===4?250:0)
@@ -185,9 +185,10 @@ function smash(){
  if(d>=-65&&d<540&&e.y>378){hit(e,100+rank()*4);e.push=side*(e.b?20:34);e.charge=0}}
  for(let i=0;i<12;i++)burst(origin+i*43*side,610,gold,9)
 }
+let resistCarry=0
 function hurt(d){
  if(practice||ward||shield||veil||p.inv>0||p.dash||p.zip)return
- d=Math.ceil(d*(has(4)?.7:1))
+ d=Math.ceil(d*(has(4)?.7:1));resistCarry+=d*bonus(1);d-=floor(resistCarry/100);resistCarry%=100
  let block=tank?min(d,guard):0;guard-=block;d-=block
  if(tank)stored=min(150,stored+d)
  let absorbed=min(d,armor[+tank]);armor[+tank]-=absorbed;repair=300
@@ -198,9 +199,9 @@ function hit(e,d,kind,zan=tank){
  if(e.hp<=0)return
  if(practice){if(kind)advance(5);e.flash=6;burst(e.x,e.y-62,ice);return}
  if(kind)S[kind]++
- d=Math.ceil(d*(1+.02*(rank()-1))*(e.b&&kind===(stage%2?'shots':'cuts')?1.35:1))
+ d=Math.ceil(d*(1+(bonus(0)+(e.b?bonus(5):0))/100)*(1+.02*(rank()-1))*(e.b&&kind===(stage%2?'shots':'cuts')?1.35:1))
  if(zan)siphon(min(d,e.hp));if(kind==="cuts"||d>=83)freeze=3;e.hp-=d;e.flash=6;combo++;chain=80;shake=3;burst(e.x,e.y-(e.b?66:28),gold,7)
- if(e.hp<=0){burst(e.x,e.y-40,red,35);if(match){match.queue.push({role:e.role,wait:330});return}if(!e.b){S.kills++;S.coin+=8;if(roaming&&e.camp){e.camp.ready=t+1800;S.xp+=5;checkpoint()}if(has(2))p.hp=min(hpMax(),p.hp+8)}}
+ if(e.hp<=0){burst(e.x,e.y-40,red,35);if(match){match.queue.push({role:e.role,wait:330});return}if(!e.b){S.kills++;S.coin+=8+(bonus(3)?1+S.worn[3]%6:0);if(p.hp>0&&bonus(4))p.hp=min(hpMax(),p.hp+1+S.worn[4]%6);minionLoot(e);if(roaming&&e.camp){e.camp.ready=t+1800;S.xp+=5;checkpoint()}if(has(2))p.hp=min(hpMax(),p.hp+8)}}
 }
 const dist=e=>hypot(e.x-p.x,e.y-(e.b?58:24)-p.y+32)
 function target(){return enemies.filter(e=>e.hp>0).sort((a,b)=>dist(a)-dist(b))[0]}
@@ -214,7 +215,7 @@ function jump(){
 }
 function dash(){
  if(p.rest||p.zip)return
- advance(3);let e=target();p.dash=10;p.rest=has(1)?32:48;p.slide=0;p.lock=0;p.struck=new Set()
+ advance(3);let e=target();p.dash=10;p.rest=Math.round((has(1)?32:48)*(1-bonus(2)/100));p.slide=0;p.lock=0;p.struck=new Set()
  let a=e&&dist(e)<430?Math.atan2(e.y-p.y-(e.b?25:0),e.x-p.x):p.face===1?0:pi
  p.vx=cos(a)*26;p.vy=sin(a)*26;p.face=sign(p.vx)||1;sound(700,50,.19,'sawtooth')
 }
@@ -375,6 +376,7 @@ function tick(){
  if(match){matchTick();return}
  if(roaming){if(p.hp<=0){let i=S.visits.reduce((a,b)=>abs(hamlet(a)-p.x)<abs(hamlet(b)-p.x)?a:b);wander(hamlet(i));say('Recovered at '+towns[i]);return}worldStep();return}
  if(boss.hp<=0||p.hp<=0){
+ if(boss.hp<=0)prizes=[rollLoot(),rollLoot(true)]
  wonTime=t;go(boss.hp<=0?'win':'lose')
  if(mode==='win'&&stage>=40){earned=S.hunts[stage-40]?25:150;S.coin+=earned;S.xp+=earned;S.hunts[stage-40]=true}else if(mode==='win'){earned=cleared(stage)?25:100;S.xp+=earned;S.coin+=cleared(stage)?45:95;if(!cleared(stage)){S.clears.push(stage);if(stage%5===0)say('Unlocked • '+skills[region()]);while(S.clears.includes(S.won))S.won++}}
  save()}
@@ -416,7 +418,7 @@ function arena(){
  if(quake){for(let i=0;i<12;i++){
  let x=origin+side*i*44,y=620-(36+abs(sin(i*33))*110)*sin(pi*quake/33)
  poly(gold,x-25,622,x+side*19,y,x+24,622);poly('#483338',x-18,623,x+side*18,y+12,x+21,623);line(x,y+20,x+11,620,3,red)}}
- enemies.forEach(demon);drawTeam();c.globalAlpha=veil?.3:1;mark();c.globalAlpha=1
+ floatDrops();enemies.forEach(demon);drawTeam();c.globalAlpha=veil?.3:1;mark();c.globalAlpha=1
  for(let b of bullets){if(b.star){if(!b.wait){c.save();c.translate(b.x,b.y);c.rotate(t*.5);poly(ice,0,-15,4,-3,15,0,3,4,0,15,-4,3,-15,0,-3,-4);dot(0,0,3,ink);c.restore()}continue}if(b.bad){dot(b.x,b.y,12,stage>=40?accent[stage-32]:red);dot(b.x,b.y,6,paper)}else line(b.x,b.y,b.x-b.dx*(b.i===1?2:1),b.y-b.dy*(b.i===1?2:1),[4,5,11][b.i],[gold,ice,red][b.i])}
  for(let s of sparks)line(s.x,s.y,s.x-s.dx,s.y-s.dy,3,s.f)
  c.restore()
@@ -437,6 +439,7 @@ function arena(){
 }
 function pause(){checkpoint();if(practice)return home();go('pause')}
 function menus(){
+ if(mode==='win')return lootWin()
  if(['pause','lose','win'].includes(mode)){
  arena();buttons=[];box(0,0,1280,720,'#080911cc')
  let win=mode==='win',stop=mode==='pause'
@@ -464,6 +467,8 @@ function menus(){
 }
 function closeMenu(){go(mode==='help'?back:'town')}
 function press(k){
+ if(mode==='loot'){if(k==='Escape'||k==='KeyY')return go(lootBack);if(k==='Enter')wear();pick=(pick+36+({ArrowUp:-6,ArrowDown:6,ArrowLeft:-1,ArrowRight:1}[k]||0))%36;return}
+ if(k==='KeyY'&&(['title','town','gear','grid','win'].includes(mode)||(!practice&&!match&&['fight','pause'].includes(mode))))return openLoot()
  if(mode==='title'&&k==='KeyA')return go('lobby')
  if(mode==='lobby'){if(k==='Escape')go('title');if(k==='Enter')beginMatch(0);return}
  if(mode==='result'){if(k==='Escape')go('lobby');if(k==='Enter')again();return}
@@ -511,7 +516,7 @@ function draw(now){
  dt+=min(now-last,80);last=now
  while(dt>=1000/60){dt-=1000/60;t++;if(mode==='studio')clock+=slow?.5:1;if(timer)timer--;if(mode==='fight')tick()}
  buttons=[];box(0,0,1280,720,ink)
- if(mode==='lobby')lobby();else if(mode==='result')result();else if(mode==='atlas')atlas();else if(mode==='hunts')hunts();else if(mode==='gear')inventory();else if(mode==='grid')grid();else if(mode==='studio')gallery();else if(mode==='title')title();else if(mode==='town')townScreen();else if(mode==='fight')arena();else menus()
+ if(mode==='loot')lootGrid();else if(mode==='lobby')lobby();else if(mode==='result')result();else if(mode==='atlas')atlas();else if(mode==='hunts')hunts();else if(mode==='gear')inventory();else if(mode==='grid')grid();else if(mode==='studio')gallery();else if(mode==='title')title();else if(mode==='town')townScreen();else if(mode==='fight')arena();else menus()
  if(timer){box(361,129,558,48,ink);mid(toast,640,160,18,gold)}
  cv.style.cursor=buttons.some(b=>b.hot)?'pointer':mode==='fight'?'crosshair':'default'
  requestAnimationFrame(draw)
@@ -573,7 +578,7 @@ function equip(id){
 function inventory(){
  panelBG();ser('Equipment',55,77,47)
  txt('LV '+rank()+'     •     '+S.xp+' XP     •     '+S.coin+' coins',442,69,20,gold)
- button(998,33,229,54,'BACK    /    ESC',()=>leaveKit())
+ button(794,33,185,54,'Loot grid   Y',()=>openLoot());button(998,33,229,54,'BACK    /    ESC',()=>leaveKit())
  let a=S.kit
  ;['Blade','Firearm','Armor','Ally 1','Ally 2'].forEach((name,j)=>{
  let y=140+j*94,id=a[j],hot=zoneBtn(55,y,415,83,()=>slot=j)
@@ -1035,7 +1040,7 @@ function heroHUD(){
 function tray(){
  box(0,624,1280,96,'#090f1d')
  let weapon=tank?6:S.shoot?1+S.gun:S.kit[0]<0?6:0
- let skillsNow=[[weapon,'J',tank?'Punch':S.shoot?'Fire':S.kit[0]<0?'Punch':'Slash',p.cd,tank?22:S.shoot?Math.ceil([6,4,39][S.gun]*(has(6)?.75:1)):13],[8,'Shift',tank?'Charge':'Dash',p.rest,has(1)?32:48],[15,'E','Zipline',0,1],...(tank?[[13,'K','Wave',waveCD,270],[10,'G','Slam',slam,105],[11,'B','Shield',0,1]]:[[7,'K','Stars',stars,65],[9,'V','Cloak',fadeCD,840],[S.shoot?(S.kit[0]<0?6:0):S.kit[1]<0?1:1+S.gun,'Q','Switch',0,1]])]
+ let skillsNow=[[weapon,'J',tank?'Punch':S.shoot?'Fire':S.kit[0]<0?'Punch':'Slash',p.cd,tank?22:S.shoot?Math.ceil([6,4,39][S.gun]*(has(6)?.75:1)):13],[8,'Shift',tank?'Charge':'Dash',p.rest,Math.round((has(1)?32:48)*(1-bonus(2)/100))],[15,'E','Zipline',0,1],...(tank?[[13,'K','Wave',waveCD,270],[10,'G','Slam',slam,105],[11,'B','Shield',0,1]]:[[7,'K','Stars',stars,65],[9,'V','Cloak',fadeCD,840],[S.shoot?(S.kit[0]<0?6:0):S.kit[1]<0?1:1+S.gun,'Q','Switch',0,1]])]
  skillsNow.forEach(([id,key,n,cd,maxCD],i)=>{
  let x=14+i*133,y=637,hot=zoneBtn(x,y,125,70,()=>{if(i===0){keys.Mouse=1;cinema=0;if(!p.cd&&!p.dash)attack()}else press(key==='Shift'?'ShiftLeft':'Key'+key)})
  frameBox(x,y,125,70,hot?panels[2]:panels[1],hot?gold:'#40516b');icon(id,x+29,y+34,52)
@@ -1058,7 +1063,7 @@ function tray(){
 let page=0,originMenu='title'
 function openGrid(){originMenu=mode;page=0;go('grid')}
 function collection(){
- panelBG();ser('Sprite grid',42,65,43)
+ panelBG();ser('Sprite grid',42,65,43);button(42,72,213,28,'Loot grid   Y',()=>openLoot())
  ;['Roster','All frames','Equipment','World'].forEach((n,i)=>button(330+i*175,25,164,49,n,()=>page=i,page===i))
  button(1047,25,193,49,'Back   /   Esc',()=>go(originMenu))
  if(!page){
@@ -1100,8 +1105,116 @@ function mainMenu(){
  icon(id,x+39,y+38,67);txt(n,x+80,y+46,22,white)
  if(k)txt(k,x+265,y+45,13,i===0?paper:gold,'right')
  })
- badge(0,56,628,52);txt('LV '+rank()+'   /   '+towns[sector(S.pos)],123,647,17,white);meter(123,661,222,6,rank()===44?1:S.xp%100/100,ice)
+ button(504,629,126,54,'Loot   Y',()=>openLoot());badge(0,56,628,52);txt('LV '+rank()+'   /   '+towns[sector(S.pos)],123,647,17,white);meter(123,661,222,6,rank()===44?1:S.xp%100/100,ice)
  txt(xpText(),123,687,14,muted);icon(14,416,654,46);txt(''+S.coin,444,662,20,gold)
+}
+
+
+;
+
+// A 6 by 6 atlas. Columns are rarity palettes and rows are relic silhouettes.
+const tiers=['Normal','Uncommon','Rare','Epic','Legendary','Mythic']
+const hues=['#c3cfde','#5ee894','#56bdff','#c28aff','#ffbd4e','#ff547b']
+const charms=['Fang','Aegis','Wing','Crown','Heart','Prism']
+const powers=[2,4,7,10,14,20]
+const effectsOf=i=>['+'+powers[i%6]+'% damage',powers[i%6]+'% damage reduction',powers[i%6]+'% faster dash recovery','+'+(i%6+1)+' coins per minion','+'+(i%6+1)+' HP per minion','+'+powers[i%6]+'% boss damage'][floor(i/6)]
+const masks=[
+'.........oo/........owb/.......owbo/......owbbo/.....owbbo./.og.owbbo../..ggwbbo.../...gggo..../..oa.gg..../.oa...g..../og.........',
+'.....g...../..gggwggg../ggbbbwwbbgg/gbbaaabbabg/gbaawwwaabg/.gbawwwabg./.gbbawaabg./..gbaabbg../...gbabg.../....gbg..../.....g.....',
+'..........w/.......wwwb/....wwwbbbo/..wwbbbbo../.wbbawwwwb./wbaabbbbo../wbagawwwb../baggbbbo.../bggaawo..../gaabbo...../gao........',
+'.....w...../....gwg..../g....g....g/wg..gbg..gw/gbggbbbggbg/.gbbawabbg./.gggwwwggg./.gaabbbbag./.ggggggggg./..w..g..w../...........',
+'.........../..oo...oo../.owbo.obbo./owwwbobbbbo/owwbbbbbaao/obbbbbbbaao/.obbbbbaao./..obbbaao../...obaao.../....oao..../.....o.....',
+'.....w...../....gwg..../...gwwbg.../..gwwbbag../.gwbbbaagg./gwbbwwbaaag/.gabbbbaag./..gaabbag../...gaabg.../....gag..../.....g.....'
+]
+const atlasLoot=document.createElement('canvas');atlasLoot.width=atlasLoot.height=90
+const pen=atlasLoot.getContext('2d')
+for(let i=0;i<36;i++){
+ let rows=masks[floor(i/6)].split('/'),x=i%6*15+2,y=floor(i/6)*15+2
+ for(let layer of [0,1])rows.forEach((r,v)=>[...r].forEach((ch,u)=>{
+ if(ch==='.')return
+ pen.fillStyle=layer?({w:'#fffdeb',a:'#473658',b:hues[i%6],g:'#ffce79',o:'#111326'})[ch]:'#070a18'
+ pen.fillRect(x+u-1+layer,y+v-1+layer,3-2*layer,3-2*layer)
+ }))
+}
+function gem(i,x,y,d,dim=false){
+ c.save();c.imageSmoothingEnabled=false
+ if(dim){c.globalAlpha=.36;c.filter='grayscale(1)'}
+ c.drawImage(atlasLoot,i%6*15,floor(i/6)*15,15,15,Math.round(x-d/2),Math.round(y-d/2),d,d);c.restore()
+}
+S.drops??=Array(36).fill(0);S.worn??=Array(6).fill(-1)
+let lootBack='title',pick=S.lastDrop??0,prizes=[],floatingLoot=[]
+function bonus(row){let i=S.worn[row];return i<0||practice||match?0:powers[i%6]}
+function rollLoot(extra=false){
+ let n=Math.random(),r=(extra?[0,0,.55,.83,.96,1]:[.48,.75,.9,.97,.995,1]).findIndex(x=>n<x)
+ let i=floor(Math.random()*6)*6+r
+ S.drops[i]++;S.lastDrop=i
+ if(S.worn[floor(i/6)]===-1&&!S.drops.slice(i-i%6,i-i%6+6).some((v,j)=>v>(j===r?1:0)))S.worn[floor(i/6)]=i
+ return i
+}
+function minionLoot(e){
+ if(Math.random()>=.25)return
+ let i=rollLoot();floatingLoot.push({x:e.x,y:e.y-90,i,at:t})
+ save();sound(710,1240,.16)
+}
+function floatDrops(){
+ floatingLoot=floatingLoot.filter(a=>t-a.at<110)
+ for(let {x,y,i,at} of floatingLoot){
+ y-=min(70,(t-at)*1.5);c.save();c.globalAlpha=min(1,(110-t+at)/25)
+ dot(x,y,33,hues[i%6]+'55');gem(i,x,y,60)
+ frameBox(x-98,y+33,196,27,ink,hues[i%6]);mid('+ '+tiers[i%6]+' '+charms[floor(i/6)],x,y+52,15,hues[i%6]);c.restore()
+ }
+}
+function openLoot(i=S.lastDrop??0){lootBack=mode;pick=i;go('loot')}
+function wear(){
+ if(!S.drops[pick])return
+ let row=floor(pick/6);S.worn[row]=S.worn[row]===pick?-1:pick;save();sound(340,750)
+}
+function lootGrid(){
+ panelBG();ser('Relic vault',47,65,46);txt('LOOT    /    '+S.drops.filter(Boolean).length+' OF 36',345,57,17,gold)
+ button(1021,25,211,49,'Back   /   Esc',()=>go(lootBack))
+ txt('One active relic per row. Your first in each row equips automatically.',49,100,17,muted)
+ tiers.forEach((n,j)=>mid(n,211+j*112,142,17,hues[j]))
+ charms.forEach((n,j)=>txt(n,48,202+j*83,19,S.worn[j]>=0?white:muted))
+ for(let i=0;i<36;i++){
+ let j=i%6,k=floor(i/6),x=158+j*112,y=157+k*83,f=hues[j],owned=S.drops[i],active=S.worn[k]===i
+ let hot=zoneBtn(x,y,105,76,()=>pick=i)
+ frameBox(x,y,105,76,hot||pick===i?'#374966':owned?'#1b2a41':'#0d1626',pick===i?white:owned?f:'#2e405a')
+ if(owned)dot(x+52,y+37,31,f+'22')
+ gem(i,x+52,y+37,60,!owned)
+ if(active){box(x+6,y+71,93,4,f);txt('✓',x+6,y+20,16,ice)}
+ if(owned)txt('×'+owned,x+99,y+66,13,white,'right')
+ }
+ let i=pick,r=i%6,k=floor(i/6),f=hues[r],active=S.worn[k]
+ frameBox(854,119,378,529,panels[0],f)
+ mid(tiers[r].toUpperCase(),1043,159,18,f)
+ dot(1043,250,71,f+'19');dot(1043,250,55,f+'22');gem(i,1043,249+3*sin(t*.05),135)
+ ser(charms[k],1043,368,36,white,'center');mid(effectsOf(i),1043,403,21,f)
+ mid(S.drops[i]?'Collected  ×'+S.drops[i]:'Undiscovered',1043,436,16,muted)
+ box(887,461,311,1,'#465671')
+ mid(active<0?'Empty slot':'Active   /   '+tiers[active%6]+' '+charms[k],1043,498,18,white)
+ mid(active<0?'Equip a relic to gain its effect':effectsOf(active),1043,527,16,muted)
+ if(S.drops[i])button(883,563,320,57,active===i?'Unequip   /   Enter':'Equip   /   Enter',wear,true)
+ else mid('Find this relic in battle',1043,597,17,muted)
+ txt('Minions   25% drop chance      /      Bosses   1 drop + 1 Rare or better      /      Duplicate copies do not stack.',48,688,17,muted)
+}
+function lootWin(){
+ box(0,0,1280,720,'#060c19ed')
+ mid('V I C T O R Y     /     +'+earned+' XP',640,77,19,gold)
+ ser(foes[stage]+' defeated',640,141,44,white,'center')
+ prizes.forEach((i,j)=>{
+ let x=229+j*420,y=187,r=i%6,k=floor(i/6),f=hues[r],hot=zoneBtn(x,y,402,324,()=>openLoot(i))
+ frameBox(x,y,402,324,hot?panels[2]:panels[0],hot?white:f)
+ mid(j?'BONUS DRAW':'BOSS DROP',x+201,y+35,16,gold)
+ dot(x+201,y+123,69,f+'22')
+ gem(i,x+201,y+123+sin(t*.05+j)*4,135)
+ mid(tiers[r]+' '+charms[k],x+201,y+224,28,f)
+ mid(effectsOf(i),x+201,y+257,19,white)
+ mid(S.worn[k]===i?'Equipped':'Saved to vault',x+201,y+298,16,muted)
+ })
+ mid('Select a reward to inspect or equip it.',640,551,18,muted)
+ button(229,587,217,59,'Loot grid   /   Y',()=>openLoot())
+ button(462,587,190,59,'Arena map',()=>go('map'))
+ button(668,587,383,59,gate!=null?'Return to world   /   Enter':'Return to town   /   Enter',exitBattle,true)
 }
 
 </script></html>
