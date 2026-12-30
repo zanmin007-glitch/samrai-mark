@@ -237,7 +237,7 @@ function townScreen(){
  txt(objective(),814,507,22,white);txt(directions(area),814,540,16,ice)
  button(814,561,399,64,q!=null?(S.tasks[q]!=null&&S[goals[q%5]]-S.tasks[q]<counts[q%5]?'GO TO FIELD':'VIEW QUEST')+'    /    ENTER':'CHOOSE BOSS    /    ENTER',questRoute,true)
  }
- button(53,649,186,50,'Loot grid   Y',()=>openLoot());txt(xpText(),256,682,17,gold);button(413,649,249,50,'QUEST TRAVEL   O',()=>openPack(3));button(673,649,231,50,'SPRITE GRID',openGrid);button(915,649,305,50,'SPIRIT HUNTS   /   B',()=>go('hunts'),true)
+ button(53,649,186,50,'Inventory   Y',()=>openLoot());txt(xpText(),256,682,17,gold);button(413,649,249,50,'QUEST TRAVEL   O',()=>openPack(3));button(673,649,231,50,'SPRITE GRID',openGrid);button(915,649,305,50,'SPIRIT HUNTS   /   B',()=>go('hunts'),true)
 }
 function setupStage(n){resistCarry=0;match=null;wave=waveCD=punch=0;roaming=false;
  practice=false;freeze=0;partySetup();veil=fadeCD=stars=progress=0;rescue=null;tank=false;health=[hpMax(false),hpMax(true)];armor=[protection(false),protection(true)];stored=guard=crouch=slam=quake=repair=0;stage=n;frame=shake=chain=combo=0;cinema=80;go('fight')
@@ -579,7 +579,10 @@ function press(k){
  if(mode==='map'&&k==='KeyP')return closeMenu()
  if(k==='KeyP'&&(mode==='atlas'||mode==='town'||mode==='fight'&&roaming))return go('map')
  if(k==='KeyN'&&(mode==='town'||mode==='fight'&&roaming))return talk()
- if(mode==='loot'){if(k==='Escape'||k==='KeyY')return go(lootBack);if(k==='Enter')wear();pick=(pick+36+({ArrowUp:-6,ArrowDown:6,ArrowLeft:-1,ArrowRight:1}[k]||0))%36;return}
+ if(mode==='loot'){if(k==='Escape'||k==='KeyY')return go(lootBack);if(spareView){
+ if(k==='Enter')moveCopy('take')
+ selectedSpare=(selectedSpare+20+({ArrowUp:-5,ArrowDown:5,ArrowLeft:-1,ArrowRight:1}[k]||0))%20;return}
+ if(k==='Enter')wear();pick=(pick+36+({ArrowUp:-6,ArrowDown:6,ArrowLeft:-1,ArrowRight:1}[k]||0))%36;return}
  if(k==='KeyY'&&(['title','town','gear','grid','win'].includes(mode)||(!practice&&!match&&['fight','pause'].includes(mode))))return openLoot()
  if(mode==='title'&&k==='KeyA')return go('lobby')
  if(mode==='lobby'){if(k==='Escape')go('title');if(k==='Enter')beginMatch(0);return}
@@ -757,6 +760,7 @@ function inventory(){
  frameBox(182,72,916,576,'#0c1423','#64758a')
  ser('Field kit',207,118,33)
  txt('Lv '+rank()+'     •     '+S.coin+' gold',390,112,17,gold)
+ txt(bagSize()+' / 9,000    •    Extra '+spareSize()+' / 20',900,112,16,ice,'right')
  button(931,87,145,40,'Close   Esc',closePack)
  let travel=kitBack==='town'||kitBack==='atlas'||kitBack==='fight'&&roaming
  let tabs=['Weapons','Equipment','Accessories']
@@ -788,7 +792,7 @@ function inventory(){
  })
  let note=slot>=5?'One per type. Defeat bosses to collect more.':slot>=3?'Choose an ally to fill this party slot.':slot===2?'Armor values show Mark / Zan. Heavy plates unlock at Lv 3.':slot===1?'Buy and upgrade firearms in town.':'Forge blades in town. An empty slot uses fists.'
  txt(note,207,623,16,muted)
- button(880,598,195,37,'Relic vault   Y',()=>openLoot())
+ button(880,598,195,37,'Inventory   Y',()=>openLoot())
 }
 function journal(){
  let quests=towns.map((name,r)=>{
@@ -1378,22 +1382,99 @@ function gem(i,x,y,d,dim=false){
 S.drops??=Array(36).fill(0);S.worn??=Array(6).fill(-1)
 let lootBack='title',pick=S.lastDrop??0,prizes=[]
 function bonus(row){let i=S.worn[row];return i<0||practice||match?0:powers[i%6]}
+const bagLimit=9000,extraLimit=20
+S.spares??=Array(extraLimit).fill(-1)
+const bagSize=()=>S.drops.reduce((n,v)=>n+v,0)
+const spareSize=()=>S.spares.filter(i=>i>=0).length
+const itemName=i=>tiers[i%6]+' '+charms[floor(i/6)]
+let spareView=false,selectedSpare=0,dropNotes=[],overflowGold=0
+function storeDrop(i,j){
+ let room=S.spares.indexOf(-1),row=floor(i/6)
+ S.lastDrop=i
+ dropNotes[j]='Saved to inventory'
+ if(bagSize()>=bagLimit){
+ // Keep new discoveries usable, even if a duplicate has to move out.
+ let dupe=S.drops.findIndex(n=>n>1)
+ if(S.drops[i]&&room>=0){
+ S.spares[room]=i;dropNotes[j]='Extra slot '+num(room+1);return
+ }
+ if(room>=0){S.spares[room]=dupe;dropNotes[j]='Duplicate moved to extra slots'}
+ else{
+ let sold=S.drops[i]?i:dupe,value=credit(5*(1+sold%6))
+ overflowGold+=value
+ dropNotes[j]=(sold===i?'Full • Drop sold':'Full • Spare copy sold')+'  +'+value+' gold'
+ if(sold===i)return
+ }
+ S.drops[dupe]--
+ }
+ S.drops[i]++
+ if(S.worn[row]===-1&&S.drops.slice(row*6,row*6+6).reduce((a,b)=>a+b,0)===1)S.worn[row]=i
+}
+function moveCopy(action){
+ if(mode!=='loot')return
+ let drops=S.drops.slice(),spares=S.spares.slice(),coin=S.coin
+ let idx=spares.indexOf(-1),id=spares[selectedSpare]
+ if(action==='store'){
+ if(idx<0||drops[pick]<=1)return
+ drops[pick]--;spares[idx]=pick;selectedSpare=idx
+ }else if(action==='take'){
+ if(id<0||bagSize()>=bagLimit)return
+ drops[id]++;spares[selectedSpare]=-1
+ }else if(action==='sell'){
+ if(drops[pick]<=1)return
+ drops[pick]--;coin+=goldReward(5*(1+pick%6))
+ }else return
+ let next={...S,drops,spares,coin}
+ try{localStorage.samraiMark=JSON.stringify(next)}catch{return say('Storage unavailable. No changes made.')}
+ S=next;buttons=[];sound(350,780)
+}
+function extraGrid(){
+ txt('EXTRA STORAGE',52,151,18,gold)
+ txt('Select a slot to return its item to your inventory.',278,151,17,muted)
+ S.spares.forEach((id,i)=>{
+ let x=51+i%5*155,y=175+floor(i/5)*111,f=id<0?muted:hues[id%6]
+ let hot=zoneBtn(x,y,145,101,()=>selectedSpare=i)
+ frameBox(x,y,145,101,hot?panels[2]:panels[0],selectedSpare===i?gold:id<0?'#36445a':f)
+ txt(num(i+1),x+9,y+21,14,muted)
+ if(id<0)mid('+',x+73,y+60,27,muted)
+ else{gem(id,x+73,y+41,63);mid(itemName(id),x+73,y+88,14,f)}
+ })
+ let id=S.spares[selectedSpare],f=id<0?muted:hues[id%6]
+ frameBox(854,137,378,486,panels[0],f)
+ mid('EXTRA SLOT   '+num(selectedSpare+1),1043,182,19,gold)
+ if(id>=0){
+ gem(id,1043,282,136);mid(itemName(id),1043,385,26,f);mid(effectsOf(id),1043,425,18,paper)
+ if(bagSize()<bagLimit)button(881,506,324,58,'Return to inventory',()=>moveCopy('take'),true)
+ else mid('Sell a duplicate to make room.',1043,532,17,gold)
+ }else{
+ icon(31,1043,293,147)
+ mid('Empty slot',1043,403,28,paper)
+ mid('Store a duplicate from your inventory.',1043,446,17,muted)
+ button(881,508,324,56,'Open inventory',()=>spareView=false,true)
+ }
+ mid('Each slot holds one extra copy. New duplicates go here automatically when your inventory fills.',640,675,17,muted)
+}
 function rollLoot(extra=false){
  let n=Math.random(),r=(extra?[0,0,.55,.83,.96,1]:[.48,.75,.9,.97,.995,1]).findIndex(x=>n<x)
  let i=floor(Math.random()*6)*6+r
- S.drops[i]++;S.lastDrop=i
- if(S.worn[floor(i/6)]===-1&&!S.drops.slice(i-i%6,i-i%6+6).some((v,j)=>v>(j===r?1:0)))S.worn[floor(i/6)]=i
+ if(!extra){dropNotes=[];overflowGold=0}
+ storeDrop(i,+extra)
  return i
 }
-function openLoot(i=S.lastDrop??0){lootBack=mode;pick=i;go('loot')}
+function openLoot(i=S.lastDrop??0){lootBack=mode;pick=i;spareView=false;go('loot')}
 function wear(){
  if(!S.drops[pick])return
  let row=floor(pick/6);S.worn[row]=S.worn[row]===pick?-1:pick;save();sound(340,750)
 }
 function lootGrid(){
- panelBG();ser('Relic vault',47,65,46);txt('LOOT    /    '+S.drops.filter(Boolean).length+' OF 36',345,57,17,gold)
+ panelBG();ser('Inventory',47,65,42)
+ txt(bagSize().toLocaleString('en-US')+' / 9,000',281,57,21,bagSize()>=bagLimit?red:ice)
+ txt(S.coin+' gold',460,56,17,gold)
+ button(604,25,169,49,'Relics   '+S.drops.filter(Boolean).length+' / 36',()=>spareView=false,!spareView)
+ button(782,25,226,49,'Extra slots   '+spareSize()+' / 20',()=>spareView=true,spareView)
+ meter(49,89,1180,6,min(1,bagSize()/bagLimit),bagSize()>=bagLimit?red:ice)
  button(1021,25,211,49,'Back   /   Esc',()=>go(lootBack))
- txt('One active relic per row. Your first in each row equips automatically.',49,100,17,muted)
+ if(spareView)return extraGrid()
  tiers.forEach((n,j)=>mid(n,211+j*112,142,17,hues[j]))
  charms.forEach((n,j)=>txt(n,48,202+j*83,19,S.worn[j]>=0?white:muted))
  for(let i=0;i<36;i++){
@@ -1414,13 +1495,18 @@ function lootGrid(){
  box(887,461,311,1,'#465671')
  mid(active<0?'Empty slot':'Active   /   '+tiers[active%6]+' '+charms[k],1043,498,18,white)
  mid(active<0?'Equip a relic to gain its effect':effectsOf(active),1043,527,16,muted)
- if(S.drops[i])button(883,563,320,57,active===i?'Unequip   /   Enter':'Equip   /   Enter',wear,true)
+ if(S.drops[i])button(874,544,338,43,active===i?'Unequip   /   Enter':'Equip   /   Enter',wear,true)
  else mid('Find this relic in battle',1043,597,17,muted)
- txt('Bosses only    •    One relic + one Rare or better    •    Duplicate copies do not stack.',48,688,17,muted)
+ if(S.drops[i]>1){
+ if(spareSize()<extraLimit)button(874,595,163,41,'Store extra',()=>moveCopy('store'))
+ else mid('Extras full',955,620,16,muted)
+ button(1047,595,165,41,'Sell 1   +'+goldReward(5*(1+r))+' gold',()=>moveCopy('sell'))
+ }else if(S.drops[i])mid('Last copy protected',1043,622,16,muted)
+ mid('Keep one of each relic. When both stores fill, extra copies turn into gold. New discoveries are kept.',640,687,17,muted)
 }
 function lootWin(){
  box(0,0,1280,720,'#060c19ed')
- mid('V I C T O R Y     /     +'+earned+' XP     •     +'+battleGold+' gold',640,77,19,gold)
+ mid('V I C T O R Y     /     +'+earned+' XP     •     +'+(battleGold+overflowGold)+' gold',640,77,19,gold)
  ser(foes[stage]+' defeated',640,141,44,white,'center')
  prizes.forEach((i,j)=>{
  let x=229+j*420,y=187,r=i%6,k=floor(i/6),f=hues[r],hot=zoneBtn(x,y,402,324,()=>openLoot(i))
@@ -1430,10 +1516,10 @@ function lootWin(){
  gem(i,x+201,y+123+sin(t*.05+j)*4,135)
  mid(tiers[r]+' '+charms[k],x+201,y+224,28,f)
  mid(effectsOf(i),x+201,y+257,19,white)
- mid(S.worn[k]===i?'Equipped':'Saved to vault',x+201,y+298,16,muted)
+ mid(dropNotes[j]||'Saved to inventory',x+201,y+298,16,muted)
  })
  mid('Next   •   '+objective()+'      /      '+directions(region()),640,551,18,ice)
- button(229,587,217,59,'Loot grid   /   Y',()=>openLoot())
+ button(229,587,217,59,'Inventory   /   Y',()=>openLoot())
  button(462,587,190,59,'Boss grid',()=>go('map'))
  button(668,587,383,59,gate!=null?'Return to world   /   Enter':'Return to town   /   Enter',exitBattle,true)
 }
