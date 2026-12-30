@@ -10,8 +10,8 @@ function sprite(id,k,x,y,h,dir=1,light=false){
  let scale=h/[294,298,304,303,281,289,306,300,300,300][id]
  c.save();c.translate(Math.round(x),Math.round(y));c.scale(dir,1)
  if(light)c.filter='brightness(2.7) saturate(.4)'
- c.drawImage(im,k%4*448,floor(k/4)*352,448,352,-224*scale,-340*scale,448*scale,352*scale)
- if(id===1)zanHair(k,scale)
+ c.drawImage(id===1?paleZan(im):im,k%4*448,floor(k/4)*352,448,352,-224*scale,-340*scale,448*scale,352*scale)
+ if(id===1){zanHair(k,scale);talons(k,scale)}
  c.restore()
 }
 function streak(x,y,d,s,col,z){
@@ -137,6 +137,67 @@ function warwolf(w){
  poly('#ffe6a9',-77,-9,-41,-17,5,-20,-9,-31,25,-25,39,-43,43,-20,30,-12,13,-3,14,8,-5,0,-23,-9)
  poly('#7f281e',31,-14,55,-15,47,-5,39,-5,25,7)
  line(44,-10,52,-12,4,white);line(55,0,68,-3,3,white)
+ c.restore()
+}
+
+// Skin palette windows for the face, neck and exposed arms of each pose.
+const zanWindows=[
+ [[221,55,50,47],[137,118,55,37]],
+ [[268,91,48,59],[174,93,35,56]],
+ [[262,101,46,52],[177,108,31,48]],
+ [[267,93,51,57],[186,94,46,61]],
+ [[253,151,50,66],[136,169,62,50]],
+ [[244,118,59,61],[144,119,43,57],[301,146,51,51]],
+ [[264,161,50,50],[273,224,61,56]],
+ [[149,92,58,36],[142,159,35,25],[284,165,25,49]]
+]
+let zanSheet
+function paleZan(source){
+ if(zanSheet)return zanSheet
+ let atlas=document.createElement('canvas')
+ atlas.width=source.naturalWidth;atlas.height=source.naturalHeight
+ let paint=atlas.getContext('2d')
+ paint.drawImage(source,0,0)
+ for(let [k,areas] of zanWindows.entries())for(let [x,y,w,h] of areas){
+ x+=(k%4)*448;y+=floor(k/4)*352
+ let pix=paint.getImageData(x,y,w,h),d=pix.data
+ for(let i=0;i<d.length;i+=4){
+ let r=d[i],g=d[i+1],b=d[i+2]
+ if(!d[i+3]||r<=g||b>=g||b<r*.22||r>226)continue
+ let blend=clamp((r-g-5)/20,0,1)*clamp((r-45)/42,0,1)*clamp((g-b)/8,0,1)
+ let level=(r*.48+g*.42+b*.1)
+ let skin=[level*1.24+69,level*1.34+17,level*1.31+1]
+ for(let j=0;j<3;j++)d[i+j]+=blend*(min(255,skin[j])-d[i+j])
+ }
+ paint.putImageData(pix,x,y)
+ }
+ return zanSheet=atlas
+}
+// Knuckle position, blade direction and extension for each of the eight poses.
+const knuckles=[
+ [[159,225,1.12,80],[327,226,.87,68]],
+ [[144,192,1.95,70],[351,162,-.47,74]],
+ [[146,183,1.97,68],[335,181,-.23,71]],
+ [[138,163,2.58,78],[354,156,-.42,85]],
+ [[185,280,.58,77],[307,292,.34,73]],
+ [[144,197,.83,70],[432,165,-.05,116]],
+ [[182,213,1.06,68],[382,283,.4,110]],
+ [[149,218,.56,32],[311,182,-.33,32]]
+]
+function talons(k,scale){
+ c.save();c.scale(scale,scale);c.translate(-224,-340)
+ for(let [x,y,a,len] of knuckles[k]){
+ for(let j=-1;j<=1;j++){
+ c.save();c.translate(x,y);c.rotate(a);c.translate(0,j*14);c.rotate(.082*j)
+ let l=len-(j===0?0:8),f=k===5||k===6?'#ffbc58':'#95ddff'
+ poly('#0a1021',-6,-6,13,-7,l*.74,-6,l+6,-1,l*.63,6,4,7,-6,5)
+ poly('#6482a1',0,-4,l*.72,-4,l,-1,l*.59,4,0,5)
+ poly('#e5f6ff',0,-4,l*.69,-4,l,-1,4,0)
+ line(8,0,l*.8,-1,1.7,white)
+ box(-7,-6,13,12,'#222b40');box(-4,-4,5,8,f)
+ c.restore()
+ }
+ }
  c.restore()
 }
 
@@ -570,7 +631,7 @@ function arena(){
  mid(tank?'Charge '+stored+'    /    B   Convert to shield       •       Hold S for leap   '+floor(crouch/1.2)+'%':'A D   Move      Space   Jump      S   Slide      R   Cycle guns      F   Revive      Esc   Pause',640,117,16,gold)
  mid(routeNumber(stage)+'   /   '+foes[stage].toUpperCase(),640,36,21,gold)
  box(388,50,504,11,'#43303c');box(388,50,504*max(0,boss.hp/boss.max),11,f)
- mid("Lv "+bossLevel(stage)+"    •    "+max(0,boss.hp)+" / "+boss.max+" HP    •    Weak to "+(stage%2?"guns":"blades")+" +35%",640,83,16,paper);txt(summoner?'Spirit staff':tank?'Gauntlets':S.shoot?guns[S.gun]:S.kit[0]<0?"Fists":swords[S.kit[0]]+" katana",946,39,21);txt('LV '+rank()+'   ◈ '+S.coin,946,68,16,gold)
+ mid("Lv "+bossLevel(stage)+"    •    "+max(0,boss.hp)+" / "+boss.max+" HP    •    Weak to "+(stage%2?"guns":"blades")+" +35%",640,83,16,paper);txt(summoner?'Spirit staff':tank?'Wolf claws':S.shoot?guns[S.gun]:S.kit[0]<0?"Fists":swords[S.kit[0]]+" katana",946,39,21);txt('LV '+rank()+'   ◈ '+S.coin,946,68,16,gold)
  button(1165,23,81,44,'II',pause)
  if(practice){buttons=[];guide()}
  tray()
@@ -1136,8 +1197,8 @@ function fist(){
  if(e&&dist(e)<240)p.face=sign(e.x-p.x)||p.face
  punch=chain?(punch+1)%3:0
  p.swing=12;p.cd=punch===2?22:15
- sound(punch===2?135:200,32,.16,'triangle')
- for(let b of enemies)if(dist(b)<(b.b?178:148)&&(b.x-p.x)*p.face>=-48){
+ sound(640,70,.12);if(punch===2)sound(135,32,.16)
+ for(let b of enemies)if(dist(b)<(b.b?205:175)&&(b.x-p.x)*p.face>=-48){
  hit(b,(punch===2?98:54)+rank()*2)
  if(punch===2)b.push=12*p.face
  }
@@ -1381,6 +1442,15 @@ function wolfFX(){
  poly(gold,e.x-12,y-3,e.x,y+9,e.x+12,y-3,e.x+12,y+1,e.x,y+13,e.x-12,y+1)
  }
  }
+ if(tank&&p.swing>2&&!p.claw){
+ c.save();c.translate(p.x,p.y-61);c.scale(p.face,1)
+ let u=(12-p.swing)/10
+ for(let j=0;j<3;j++){
+ c.beginPath();c.arc(11,0,116+8*j,-1.1+u*.96,.18+u*.74)
+ c.strokeStyle=punch===2?'#ffb852':'#a6edff';c.lineWidth=3;c.globalAlpha=(1-u)*.82;c.stroke()
+ }
+ c.restore()
+ }
  if(!tank||!p.claw)return
  c.save();c.translate(p.x,p.y-65);c.scale(p.face,1);c.globalAlpha=p.claw/16
  for(let i=0;i<3;i++){
@@ -1442,7 +1512,7 @@ function heroHUD(){
 function tray(){
  box(0,634,1280,86,'#090f1d')
  let weapon=tank?6:S.shoot?1+S.gun:S.kit[0]<0?6:0
- let skillsNow=[[weapon,'J',tank?'Punch':S.shoot?'Fire':S.kit[0]<0?'Punch':'Slash',p.cd,tank?22:S.shoot?Math.ceil([6,4,39][S.gun]*(has(6)?.75:1)):13],[8,'Shift',tank?'Charge':'Dash',p.rest,Math.round((has(1)?32:48)*(1-bonus(2)/100))],[15,'E','Hook',0,1],...(tank?[[13,'K','Wave',waveCD,270],[10,'G','Slam',slam,105],[11,'B','Shield',0,1]]:[[7,'K','Stars',stars,65],[9,'V','Cloak',fadeCD,840],[S.shoot?(S.kit[0]<0?6:0):S.kit[1]<0?1:1+S.gun,'Q','Switch',0,1]])]
+ let skillsNow=[[weapon,'J',tank?'Claws':S.shoot?'Fire':S.kit[0]<0?'Punch':'Slash',p.cd,tank?22:S.shoot?Math.ceil([6,4,39][S.gun]*(has(6)?.75:1)):13],[8,'Shift',tank?'Charge':'Dash',p.rest,Math.round((has(1)?32:48)*(1-bonus(2)/100))],[15,'E','Hook',0,1],...(tank?[[13,'K','Wave',waveCD,270],[10,'G','Slam',slam,105],[11,'B','Shield',0,1]]:[[7,'K','Stars',stars,65],[9,'V','Cloak',fadeCD,840],[S.shoot?(S.kit[0]<0?6:0):S.kit[1]<0?1:1+S.gun,'Q','Switch',0,1]])]
  if(summoner)skillsNow=[[7,'J','Bolt',p.cd,16],skillsNow[1],skillsNow[2],[16,'K',packTime?'Foxes '+Math.ceil(packTime/60):'Summon',packCD,900],[12,'C','Heal',healCd,480],[11,'X','Ward',wardCd,720]]
  skillsNow.forEach(([id,key,n,cd,maxCD],i)=>{
  let x=14+i*133,y=641,hot=zoneBtn(x,y,125,70,()=>{if(i===0){keys.Mouse=1;cinema=0;if(!p.cd&&!p.dash)attack()}else press(key==='Shift'?'ShiftLeft':'Key'+key)})
