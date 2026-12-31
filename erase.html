@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Samrai Mark • Save data</title>
+<style>
+body{margin:0;background:radial-gradient(ellipse at top,#23344c,#080a10 80%);min-height:100dvh;display:grid;place-items:center;color:#f6f3eb;font:17px/1.55 system-ui}
+main{max-width:32rem;margin:1rem;padding:clamp(20px,5vw,48px);border:1px solid #455670;background:#101928;border-radius:14px}
+strong{letter-spacing:.18em;color:#ffc875;font-size:.85rem}h1{font: bold 2.3rem Georgia;margin:.5em 0}p{color:#cedaec}output{display:block;color:#87ddf4;margin:1.5em 0}button,a{display:inline-block;padding:13px 18px;border:0;border-radius:6px;font:600 16px system-ui;cursor:pointer;text-decoration:none;margin:4px 4px 4px 0}button{background:#ff977d;color:#230e09}a{color:white;background:#293950}[hidden]{display:none}
+</style>
+<main><strong>SAMRAI MARK</strong><h1>Save data</h1>
+<p id="info">Close other game tabs first. Erasing removes all progress, items and backups for Open World, Team Arena and Ashfall in this browser. This cannot be undone.</p>
+<output id="status" aria-live="polite"></output>
+<button id="erase" hidden>Erase all saves</button> <a href="./">Return to game</a></main>
+<script>
+const keys=['samraiMark','samraiWorld','samraiCampaigns','samraiWorldBackup','samraiAllBackup'];
+const action=document.querySelector('#erase'), result=document.querySelector('#status');
+function check(){
+ action.hidden=true;
+ try{
+ const count=keys.filter(key=>localStorage.getItem(key)!==null).length;
+ result.textContent=count ? 'Saved data entries found • '+count : 'No saves or backups remain in this browser.';
+ action.hidden=!count;
+ document.querySelector('#info').hidden=!count;
+ }catch{result.textContent='Unable to check saves. Allow site storage and reload.'}
+}
+action.onclick=()=>{
+ if(!confirm('Permanently delete every Samrai Mark save and backup on this browser? This cannot be undone.'))return;
+ try{for(const key of keys)localStorage.removeItem(key)}catch{result.textContent='Deletion incomplete. Reload to check remaining saves.';return}
+ check();
+};
+addEventListener('storage',check);addEventListener('pageshow',check);check();
+</script></html>
