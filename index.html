@@ -266,7 +266,11 @@ function sound(a,b,d=.1,type='triangle'){
 }
 function wake(){unlockedSound=true;if(!ac&&window.AudioContext)ac=new AudioContext();ac?.resume()}
 function say(s){toast=s;timer=150}
-function go(m){if(m==='map'){mapFrom=mode==='gear'?kitBack:mode;board=roaming?regional:mode==='win'?region():town;if(roaming)checkpoint()};if(m==='lobby'&&!S.trained)return training();mode=m;keys={};buttons=[];timer=0}
+function go(m){
+ if(m==='title'&&worldProfile&&saveSlot==='samraiMark'){
+ ashProfile=S;S=worldProfile;saveSlot='samraiWorld';pick=S.lastDrop??0
+ }
+ if(m==='map'){mapFrom=mode==='gear'?kitBack:mode;board=roaming?regional:mode==='win'?region():town;if(roaming)checkpoint()};if(m==='lobby'&&!S.trained)return training();mode=m;keys={};buttons=[];timer=0}
 const towns=['Red Pine','Salt Harbor','Jade Hollow','Frost Bell','Glass Dunes','Violet Reach','Cinder Gate','Nightspire','Storm Bay','Sun Crown']
 const colors=['#fc714c','#42b9cf','#69c897','#a2bdf8','#eba750','#ba77ee','#fa4538','#8175e8','#56ddf3','#ffc457']
 const foes='Ember Hound|Bell Widow|Iron Tusk|Ash Monk|Lord Wildfire|Salt Fang|Reef Witch|Drowned Archer|Mist Giant|Admiral Undertow|Moss Wolf|Jade Viper|Root Keeper|Thorn Bride|Bamboo King|Frost Owl|Snow Lion|Ice Weaver|Pale Huntsman|Queen Avalanche|Dust Jackal|Brass Scorpion|Sun Eater|Glass Djinn|Dune Emperor|Silk Phantom|Mirror Crow|Plum Reaper|Violet Beast|Dream Warden|Coal Serpent|Lava Smith|Flame Herald|Furnace Oni|General Pyre|Hollow Fox|Star Butcher|Void Dragon|Eclipse Knight|The Last Shadow'.split('|')
@@ -276,8 +280,10 @@ const skills=['Air jump','Quick dash','Soul leech','Piercing rounds','Iron skin'
 const effects=['Jump again in the air','Dash recovers faster','Boss hits heal 8 HP every 3s','Bullets pierce foes','Take 30% less damage','Increase sword reach','Shoot 25% faster','Revive once per arena']
 const guns=['Rifle','Laser','RPG'],swords=['Reed','Gale','Lotus','Tiger','Moon','Tempest','Dawn','Dragon','Starfall']
 let S={won:0,coin:90,blade:0,level:[0,-1,-1],gun:0,shoot:false,tasks:{},kills:0,cuts:0,zips:0,dashes:0,shots:0}
+let saveSlot='samraiMark',worldProfile=null,ashProfile=null
+const starterData=JSON.stringify(S)
 try{Object.assign(S,JSON.parse(localStorage.samraiMark||'{}'))}catch{saveOK=false}
-function save(){try{localStorage.samraiMark=JSON.stringify(S)}catch{saveOK=false}}
+function save(){try{localStorage[saveSlot]=JSON.stringify(S)}catch{saveOK=false}}
 let tank=false,health=[100,240],armor=[35,90],stored=0,guard=0,crouch=0,slam=0,quake=0,origin=0,side=1,repair=0
 let allies=[],shield=0,veil=0,fadeCD=0,stars=0,rescue=null,progress=0
 let town=0,npc=0,stage=0,p,boss,enemies,bullets,sparks,plats,frame,shake,combo,chain,cinema,wonTime
@@ -343,7 +349,7 @@ function setupStage(n){resistCarry=0;match=null;wave=waveCD=punch=0;roaming=fals
  plats=[[70+j*23,465-r*5,228],[493+sin(n)*90,354+j*17,235],[921-j*19,468-r*6,240],[j%2?750:306,245+r*6,168]]
 
 }
-function spawn(x){enemies.push({x,y:620,hp:36+(rank()-1)*2,face:-1,b:false,cd:120+enemies.length*13,charge:0,move:0})}
+function spawn(x){enemies.push({x,y:620,hp:64+(rank()-1)*3,face:-1,b:false,cd:120+enemies.length*13,charge:0,move:0})}
 function burst(x,y,f,n=12){for(let i=0;i<n;i++){let a=Math.random()*7,v=Math.random()*9;sparks.push({x,y,dx:cos(a)*v,dy:sin(a)*v,l:10+Math.random()*16,f})}}
 function switchHero(){
  let j=heroIndex();health[j]=p.hp;j=(j+1)%(practice?2:3);tank=j===1;summoner=j===2;p.hp=health[j];veil=0;p.cd=p.dash=p.lock=0;p.vx=0;crouch=p.slide=p.swing=0
@@ -364,7 +370,7 @@ function smash(){
 let resistCarry=0
 function hurt(d){
  if(practice||ward||shield||veil||p.inv>0||p.dash||p.roll)return
- d=Math.ceil(d*(match?1:1+.012*(rank()-1))*(has(4)?.7:1));resistCarry+=d*bonus(1);d-=floor(resistCarry/100);resistCarry%=100
+ d=Math.ceil(d*(match?1:1.2+.014*(rank()-1))*(has(4)?.7:1));resistCarry+=d*bonus(1);d-=floor(resistCarry/100);resistCarry%=100
  let block=tank?min(d,guard):0;guard-=block;d-=block
  if(tank)stored=min(150,stored+d)
  let absorbed=min(d,armor[heroIndex()]);armor[heroIndex()]-=absorbed;repair=300
@@ -410,7 +416,7 @@ function attack(){if(p.leap||p.roll||p.hook)return;if(summoner)return bolt(p.x,p
  sound([190,1050,90][i],45,.1,'square')
  }
 }
-function orb(e,a,v){bullets.push({x:e.x,y:e.y-(e.b?64:31),dx:v*cos(a),dy:v*sin(a),bad:true,d:e.b?(stage>=52?34:stage>=42?27:18):8,l:270})}
+function orb(e,a,v){bullets.push({x:e.x,y:e.y-(e.b?64:31),dx:v*cos(a),dy:v*sin(a),bad:true,d:e.b?(stage>=52?34:stage>=42?27:18):11,l:270})}
 function enemy(e){if(match)return rival(e);if(e.b&&evadeBoss(e))return
  let prey=allies.filter(a=>a.hp>0).sort((a,b)=>abs(a.x-e.x)-abs(b.x-e.x))[0];if(!prey&&veil)return;if(!prey||(!veil&&(e.b||abs(p.x-e.x)<abs(prey.x-e.x))))prey=p;let dx=prey.x-e.x,a=Math.atan2(prey.y-30-e.y+(e.b?64:31),dx),r=region()
  if(e.flash)e.flash--
@@ -421,16 +427,16 @@ function enemy(e){if(match)return rival(e);if(e.b&&evadeBoss(e))return
  return}
  e.face=sign(dx)||1
  if(!e.b){
- e.x+=e.face*(1.8+r*.2);e.y=stage%3===1?500+sin(frame*.04+e.cd*.003)*71:620
- if(abs(e.x-p.x)<29&&abs(e.y-p.y)<52)hurt(9)
- if(--e.cd<=0){orb(e,a,5);e.cd=145}return}
+ e.x+=e.face*(2.45+r*.22);e.y=stage%3===1?500+sin(frame*.04+e.cd*.003)*71:620
+ if(abs(e.x-p.x)<29&&abs(e.y-p.y)<52)hurt(12)
+ if(--e.cd<=0){orb(e,a,6.4);e.cd=103}return}
  if(e.cd>36){
  e.x=clamp(e.x+e.face*(abs(dx)>180?1.65+r*.22:-1.2),60,1220)
  if(stage%5===1||stage%5===3)e.y=515+cos(frame*.033)*99
  }
  if(--e.cd===35){e.move=(stage%5+e.pattern*(1+r%4))%5;if(stage>=42){e.move=(stage-42+e.pattern*(stage%2?2:3))%5;sound(230,520,.31)}e.pattern++;e.ax=prey.x;e.ay=prey.y;e.angle=a}
  if(e.cd<=0){
- e.cd=max(49,(stage>=42?99:112)-r*6-(e.hp<e.max*.45?17:0))
+ e.cd=max(48,(stage>=42?88:97)-r*5-(e.hp<e.max*.45?17:0))
  let m=e.move
  if(m===0){e.charge=28;e.face=sign(e.ax-e.x)||1;e.y=620}
  if(m===1)for(let i=-2-floor(r/3);i<=2+floor(r/3);i++)orb(e,e.angle+i*.21,6+r*.4)
@@ -612,6 +618,7 @@ function demon(e){
  if(e.evade){k=3;c.save();c.globalAlpha=.28;bossSprite(stage,k,e.x-38*e.sideStep,e.y,164,e.face);c.restore()}
  if(e.charge){c.save();c.globalAlpha=.23;sprite(i,k,e.x-36*(e.travel||e.face),e.y,e.b?164:91,e.face);c.restore()}
  if(e.b)bossSprite(stage,k,e.x,e.y,164,e.face,e.flash>4);else sprite(i,k,e.x,e.y-(k===0?1.5*sin(frame*.085+i):0),e.b?164:91,e.face,e.flash>4)
+ if(e.camp)meter(e.x-27,e.y-111,54,5,e.hp/e.max,red)
  if(e.flash)streak(e.x,e.y-(e.b?66:42),-e.face,.72,accent[i],1-e.flash/6)
 }
 function arena(){
@@ -676,6 +683,8 @@ function menus(){
 }
 function closeMenu(){go(mode==='help'?back:mode==='map'?mapFrom:'town')}
 function press(k){
+ if(mode==='resetWorld'){if(k==='Escape')go('title');return}
+ 
  if(mode==='title'&&k==='KeyW')return start()
  if(mode==='smith')return smithKey(k);if(mode==='chooseAsh')return chooseAshKey(k);if(mode==='ash')return ashKey(k)
  if(mode==='shrine')return shrineKey(k)
@@ -764,7 +773,7 @@ function draw(now){
  dt+=min(now-last,80);last=now
  while(dt>=1000/60){dt-=1000/60;t++;if(mode==='grid'&&page===4&&moveStep===null)moveTime+=slow?.5:1;if(mode==='studio')clock+=slow?.5:1;if(timer)timer--;if(mode==='ash')ashTick();else if(mode==='fight')tick()}
  buttons=[];box(0,0,1280,720,ink)
- if(mode==='smith')drawSmith();else if(mode==='chooseAsh')drawAshPick();else if(mode==='ash')ashDraw();else if(mode==='shrine')drawShrine();else if(mode==='talk')dialogue();else if(mode==='loot')lootGrid();else if(mode==='lobby')lobby();else if(mode==='result')result();else if(mode==='atlas'||mode==='portals')atlas();else if(mode==='hunts')hunts();else if(mode==='gear')inventory();else if(mode==='grid')grid();else if(mode==='studio')gallery();else if(mode==='title')title();else if(mode==='town')townScreen();else if(mode==='fight')arena();else menus()
+ if(mode==='resetWorld')resetPanel();else if(mode==='smith')drawSmith();else if(mode==='chooseAsh')drawAshPick();else if(mode==='ash')ashDraw();else if(mode==='shrine')drawShrine();else if(mode==='talk')dialogue();else if(mode==='loot')lootGrid();else if(mode==='lobby')lobby();else if(mode==='result')result();else if(mode==='atlas'||mode==='portals')atlas();else if(mode==='hunts')hunts();else if(mode==='gear')inventory();else if(mode==='grid')grid();else if(mode==='studio')gallery();else if(mode==='title')title();else if(mode==='town')townScreen();else if(mode==='fight')arena();else menus()
  if(mode==="fight"){
  trailHUD();wolfHUD()
  if(!practice&&!match)button(182,roaming?155:315,150,32,'L   Field kit',()=>openPack())
@@ -968,7 +977,7 @@ const eliteZones=[0,1,2,3,4,5,6,7,4,7]
 const district=n=>n>=52?8+floor((n-52)/5):n>=42?eliteZones[n-42]:n===40?5:n===41?1:floor(n/5)
 const bossLevel=n=>n>=52?[3,40,44,46,48,3,49,51,53,56][n-52]:n>=42?[3,8,13,18,23,28,33,38,42,46][n-42]:n===40?26:n===41?6:n%5===0?1+district(n)%3:n+1
 const required=n=>max(1,bossLevel(n)-2)
-const vitality=n=>Math.ceil(1.45*(330+52*(max(rank(),bossLevel(n))-1)+(n>=40?280:n%5===4?220:0))*(n>=52?1.92+(n-52)%5*.05:n>=42?1.55:1))
+const vitality=n=>Math.ceil(1.96*(330+52*(max(rank(),bossLevel(n))-1)+(n>=40?280:n%5===4?220:0))*(n>=52?1.92+(n-52)%5*.05:n>=42?1.55:1))
 const bossArt=n=>n>=52?[4,8,5,9,5,9,4,8,5,9][n-52]:n>=42?[4,5,8,9,8,4,5,9,5,8][n-42]:n>=40?n-32:[4,5,4,5,5][n%5]
 S.hunts??=[false,false]
 let drain=0,drainTime=0,leech=0
@@ -1008,7 +1017,7 @@ function spiritAI(e,prey){
  }
  }
  if(e.cd>0)return
- e.cd=e.hp<e.max*.45?72:95
+ e.cd=e.hp<e.max*.45?61:82
  let a=Math.atan2(e.ay-30-e.y+64,e.ax-e.x)
  if(e.move===2)for(let k=-2;k<=2;k++)for(let n=0;n<3;n++)bullets.push({x:e.ax+k*112,y:105-n*74,dx:0,dy:10,bad:true,d:24,l:82})
  if(e.move===1)for(let k=-4;k<=4;k++)orb(e,a+k*.18,8)
@@ -1106,6 +1115,12 @@ function worldStep(){
  S.relics.push(a.id);credit(40);S.xp+=25;burst(a.x,a.y,gold,25);sound(440,1300,.35);say('Sun shard   +25 XP    +'+goldReward(40)+' gold');checkpoint()
  }
  enemies=enemies.filter(e=>abs(e.x-p.x)<1310)
+ for(let camp of patrols){
+ if(camp.ready>t||abs(camp.x-p.x)>575||enemies.some(e=>e.camp===camp))continue
+ spawn(camp.x)
+ let guard=enemies.at(-1)
+ guard.camp=camp;guard.max=guard.hp;guard.cd=70
+ }
  if(frame%120===0)checkpoint()
 }
 function interact(){
@@ -1672,6 +1687,7 @@ function mainMenu(){
  icon(id,x+39,y+38,67);txt(n,x+80,y+46,22,white)
  if(k)txt(k,x+265,y+45,13,i===0?paper:gold,'right')
  })
+ button(956,634,270,49,'Restart open world',()=>go('resetWorld'))
  button(504,629,126,54,'Field kit   L',()=>openPack());badge(0,56,628,52);txt('LV '+rank()+'   /   '+towns[sector(S.pos)],123,647,17,white);meter(123,661,222,6,rank()===54?1:S.xp%100/100,ice)
  txt(xpText(),123,687,14,muted);icon(14,416,654,46);txt(''+S.coin,444,662,20,gold)
 }
@@ -1758,7 +1774,7 @@ function moveCopy(action){
  drops[pick]--;coin+=goldReward(5*(1+pick%6))
  }else return
  let next={...S,drops,spares,coin}
- try{localStorage.samraiMark=JSON.stringify(next)}catch{return say('Storage unavailable. No changes made.')}
+ try{localStorage[saveSlot]=JSON.stringify(next)}catch{return say('Storage unavailable. No changes made.')}
  S=next;buttons=[];sound(350,780)
 }
 function extraGrid(){
@@ -2170,7 +2186,7 @@ function purchase(i,expected){
  else if(i===1)next.plating=level
  else if(i===2)next.income=level
  else next.level[i-3]=level
- try{localStorage.samraiMark=JSON.stringify(next)}
+ try{localStorage[saveSlot]=JSON.stringify(next)}
  catch{say('Could not save. No gold spent.');return}
  S=next;saveOK=true;spentAt=t;buttons=[]
  sound(400,1200)
@@ -2802,7 +2818,10 @@ function ashDraw(){
 }
 
 S.ashAuto??=true
-function ashPick(){go('chooseAsh')}
+function ashPick(){
+ if(worldProfile){worldProfile=S;S=ashProfile;saveSlot='samraiMark';pick=S.lastDrop??0}
+ go('chooseAsh')
+}
 function chooseAshKey(k){
  if(k==='KeyB')return openSmith()
  if(k==='Escape')return go('title')
@@ -2908,7 +2927,7 @@ function buySmith(h,i,item){
  let next=JSON.parse(JSON.stringify(S))
  next.coin-=item.price;next.smith.stock[h][i].sold=true
  next.ashKit[h][i]={...item,depth:S.depth}
- try{localStorage.samraiMark=JSON.stringify(next)}catch{return say('Save failed. Your gold is unchanged.')}
+ try{localStorage[saveSlot]=JSON.stringify(next)}catch{return say('Save failed. Your gold is unchanged.')}
  S=next;buttons=[];sound(410,1080);timer=0
 }
 function smithKey(k){
@@ -2958,5 +2977,50 @@ function bossVolley(a,b,fury){
  }
  if(k===3)b.echo=fury?3:2
 }
+
+// Older versions used one combined save. Only split it on an explicit world reset.
+let canUndoWorld=false
+function selectWorld(data){
+ if(!worldProfile)ashProfile=S
+ worldProfile=S=data;saveSlot='samraiWorld'
+ pick=S.lastDrop??0;town=regional=sector(S.pos);board=town
+}
+function restartWorld(restore=false){
+ if(mode!=='resetWorld')return
+ try{
+ const data=restore?JSON.parse(localStorage.samraiWorldBackup):{
+ ...JSON.parse(starterData),music:S.music,trained:false,xp:0,kit:[0,0,0,2,3],
+ bossWins:0,clears:[],visits:[0],relics:[],pos:hamlet(0),hunts:[false,false],
+ drops:Array(60).fill(0),worn:Array(10).fill(-1),spares:Array(20).fill(-1),
+ income:0,plating:0,solved:[]}
+ if(!data||!Array.isArray(data.drops))throw Error('No save')
+ localStorage.samraiWorldBackup=JSON.stringify(S)
+ localStorage.samraiWorld=JSON.stringify(data)
+ canUndoWorld=true;selectWorld(data)
+ }catch{return say('Could not save. Your active game is unchanged.')}
+ for(let camp of patrols)camp.ready=0
+ roaming=practice=false;match=null;gate=null;bench.clear()
+ if(restore){go('title');say('Previous open world restored');return}
+ start()
+}
+function resetPanel(){
+ panelBG();frameBox(222,106,836,508,'#101928',gold)
+ mid('OPEN WORLD    /    RED PINE',640,171,17,gold)
+ ser('Start from level 1?',640,242,48,white,'center')
+ mid('Clear collected items, upgrades, gold and quest progress on this browser.',640,302,20,paper)
+ mid('Restart training with the starter kit and 90 gold. Ashfall stays separate.',640,341,19,ice)
+ mid('You can restore the previous world from this menu.',640,384,17,muted)
+ button(330,432,273,63,'Cancel    Esc',()=>go('title'))
+ button(623,432,328,63,'Restart open world',()=>restartWorld(),true)
+ if(canUndoWorld)button(448,523,384,52,'Restore previous world',()=>restartWorld(true))
+}
+try{
+ if(localStorage.samraiWorld)selectWorld(JSON.parse(localStorage.samraiWorld))
+ canUndoWorld=!!localStorage.samraiWorldBackup
+ if(window.location?.hash==='#restart-world'){
+ go('resetWorld')
+ history.replaceState(null,'',location.pathname+location.search)
+ }
+}catch{saveOK=false}
 
 </script></html>
