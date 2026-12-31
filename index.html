@@ -677,7 +677,7 @@ function menus(){
 function closeMenu(){go(mode==='help'?back:mode==='map'?mapFrom:'town')}
 function press(k){
  if(mode==='title'&&k==='KeyW')return start()
- if(mode==='ash')return ashKey(k)
+ if(mode==='chooseAsh')return chooseAshKey(k);if(mode==='ash')return ashKey(k)
  if(mode==='shrine')return shrineKey(k)
  if(k==='KeyI'&&mode==='fight'&&roaming)return openShrine()
  if(k==='KeyU')return musicSwitch()
@@ -730,7 +730,7 @@ function press(k){
  if(k==='Escape'){if(mode==='fight')pause();else if(mode==='pause')go('fight');else if(mode==='town')go('title');else if(['map','skills','help'].includes(mode))closeMenu();else if(mode!=='title')home();return}
  if(k==='KeyH'&&['title','town','pause'].includes(mode))return help()
  if(k==='Enter'){
- if(mode==='title')ashStart();else if(mode==='town'){if(npc<2){let q=questIndex(town);if(q===town*2+npc&&S.tasks[q]!=null&&S[goals[q%5]]-S.tasks[q]>=counts[q%5])quest();else questRoute()}else say('Choose an item with the mouse')}else if(mode==='lose')bossEntry(stage,gate);else if(mode==='win')exitBattle();else if(mode==='pause')go('fight');return}
+ if(mode==='title')ashPick();else if(mode==='town'){if(npc<2){let q=questIndex(town);if(q===town*2+npc&&S.tasks[q]!=null&&S[goals[q%5]]-S.tasks[q]>=counts[q%5])quest();else questRoute()}else say('Choose an item with the mouse')}else if(mode==='lose')bossEntry(stage,gate);else if(mode==='win')exitBattle();else if(mode==='pause')go('fight');return}
  if(mode==='town'){if(k==='KeyM')go('map');if(k==='KeyI')go('skills')}
  if(mode!=='fight')return
  cinema=0
@@ -764,7 +764,7 @@ function draw(now){
  dt+=min(now-last,80);last=now
  while(dt>=1000/60){dt-=1000/60;t++;if(mode==='grid'&&page===4&&moveStep===null)moveTime+=slow?.5:1;if(mode==='studio')clock+=slow?.5:1;if(timer)timer--;if(mode==='ash')ashTick();else if(mode==='fight')tick()}
  buttons=[];box(0,0,1280,720,ink)
- if(mode==='ash')ashDraw();else if(mode==='shrine')drawShrine();else if(mode==='talk')dialogue();else if(mode==='loot')lootGrid();else if(mode==='lobby')lobby();else if(mode==='result')result();else if(mode==='atlas'||mode==='portals')atlas();else if(mode==='hunts')hunts();else if(mode==='gear')inventory();else if(mode==='grid')grid();else if(mode==='studio')gallery();else if(mode==='title')title();else if(mode==='town')townScreen();else if(mode==='fight')arena();else menus()
+ if(mode==='chooseAsh')drawAshPick();else if(mode==='ash')ashDraw();else if(mode==='shrine')drawShrine();else if(mode==='talk')dialogue();else if(mode==='loot')lootGrid();else if(mode==='lobby')lobby();else if(mode==='result')result();else if(mode==='atlas'||mode==='portals')atlas();else if(mode==='hunts')hunts();else if(mode==='gear')inventory();else if(mode==='grid')grid();else if(mode==='studio')gallery();else if(mode==='title')title();else if(mode==='town')townScreen();else if(mode==='fight')arena();else menus()
  if(mode==="fight"){
  trailHUD();wolfHUD()
  if(!practice&&!match)button(182,roaming?155:315,150,32,'L   Field kit',()=>openPack())
@@ -1666,7 +1666,7 @@ function mainMenu(){
  txt('A S H F A L L    /    D U N G E O N S',62,68,16,gold)
  c.save();c.translate(62,0);c.transform(1,-.036,-.075,1,13,0)
  ser('SAMRAI',0,183,108,white);ser('MARK',0,306,137,red);c.restore()
- ;[[13,'Play Ashfall','ENTER',ashStart],[6,S.trained?'Team arena':'Arena locked','A',()=>go('lobby')],[24,S.trained?'Open world':'World training','W',start],[25,S.trained?'Town':'Town locked','',()=>home(sector(S.pos))],[11,'Portals','',openPortals],[31,'Boss grid','',()=>go('map')]].forEach(([id,n,k,fn],i)=>{
+ ;[[13,'Play Ashfall','ENTER',ashPick],[6,S.trained?'Team arena':'Arena locked','A',()=>go('lobby')],[24,S.trained?'Open world':'World training','W',start],[25,S.trained?'Town':'Town locked','',()=>home(sector(S.pos))],[11,'Portals','',openPortals],[31,'Boss grid','',()=>go('map')]].forEach(([id,n,k,fn],i)=>{
  let x=53+i%2*295,y=347+floor(i/2)*88,hot=zoneBtn(x,y,282,77,fn)
  frameBox(x,y,282,77,hot?'#394759':i===0?'#c53022':'#101928ed',hot?paper:i===0?red:'#566174')
  icon(id,x+39,y+38,67);txt(n,x+80,y+46,22,white)
@@ -2499,14 +2499,14 @@ function drawShrine(){
 let ash
 S.depth??=1
 S.ashRune??=0
-const ashNames=['Mark','Zan the Great','Aya'],ashIds=[0,1,6],ashD=(a,b)=>hypot(a.x-b.x,a.y-b.y)
-const ashSkills=[['Blade storm','Warwolf','Spirit foxes'],['Shuriken','Earthsplitter','Renewal'],['Gun / sword','Blood shield','Star burst']]
+const ashNames=['Mark','Zan the Great','Aya','Mika','Atlas'],ashIds=[0,1,6,2,7],ashD=(a,b)=>hypot(a.x-b.x,a.y-b.y)
+const ashSkills=[['Blade storm','Warwolf','Spirit foxes','Shadow dash','Hammerfall'],['Shuriken','Earthsplitter','Renewal','Frost blades','Gravity well'],['Gun / sword','Blood shield','Star burst','Vanish','Iron guard']]
 const ashCost=[35,20,0],ashTimes=[210,140,300]
 function ashStart(){
  roaming=false;practice=false;match=null;go('ash')
  let depth=S.depth,r=(depth-1)%10,list=pathBoss.filter(b=>district(b.id)===r).sort((a,b)=>bossLevel(a.id)-bossLevel(b.id))
  let n=list[min(list.length-1,floor((depth-1)/10))].id
- let a=ash={depth,r,n,hero:0,x:0,y:0,face:1,energy:100,hp:1,cd:[0,0,0],pots:3,attack:0,roll:0,inv:0,shield:0,gun:false,foes:[],fx:[],zones:[],time:0,state:'',seals:[],prizes:[],pet:0,petCD:0}
+ let a=ash={depth,r,n,hero:S.ashHero??0,rounds:[],brass:[],flash:0,aim:0,guardTime:0,x:0,y:0,face:1,energy:100,hp:1,cd:[0,0,0],pots:3,attack:0,roll:0,inv:0,shield:0,gun:false,foes:[],fx:[],zones:[],time:0,state:'',seals:[],prizes:[],pet:0,petCD:0}
  a.hp=a.cap=hpMax(false)+protection(false)+50
  if(S.ashRune===2)a.shield=Math.ceil(a.cap*.45)
  a.color=biomes[r][7]
@@ -2531,13 +2531,13 @@ function ashClick(){
 function ashFx(o,col,str='',rad=0,end=null){
  ash.fx.push({x:o.x,y:o.y,col,str,rad,end:end&&{x:end.x,y:end.y},life:str?46:16})
 }
-function ashHit(e,d){
+function ashHit(e,d,source=ash.hero){
  let a=ash
  if(e.hp<=0)return
  let crit=Math.random()<.15
  d=Math.ceil(d*(S.ashRune===1?1.25:1)*(crit?1.8:1)*(1+(bonus(0)+(e.b?bonus(5):0))/100))
  e.hp-=d;e.flash=6;ashFx(e,crit?gold:white,d+(crit?'!':''))
- if(a.hero===1)a.hp=min(a.cap,a.hp+Math.ceil(d*.09))
+ if(source===1)a.hp=min(a.cap,a.hp+Math.ceil(d*.09))
  if(e.hp<=0){ashFx(e,red,'',85);if(a.target===e)a.target=null}
 }
 function ashAttack(e){
@@ -2545,7 +2545,8 @@ function ashAttack(e){
  if(!e||ashD(a,e)>range||a.attack)return
  a.face=sign(e.x-a.x)||1;a.attack=range>120?14:19;a.energy=min(100,a.energy+7)
  let dmg=25+rank()*4+(a.hero===0?(a.gun?max(0,S.level[S.gun])*4:max(0,S.kit[0])*6):5)
- if(range>120){ashFx(a,a.hero===2?ice:gold,'',0,e);ashHit(e,dmg*.76);sound(480,70,.1)}
+ if(!a.hero&&a.gun){fireRound(e,dmg);return}
+ if(range>120){ashFx(a,ice,'',0,e);ashHit(e,dmg*.76);sound(480,70,.1)}
  else{ashFx(a,a.hero?gold:ice,'',130);for(let f of ash.foes)if(ashD(a,f)<135)ashHit(f,dmg);sound(640,70,.1)}
 }
 function ashKey(k){
@@ -2554,7 +2555,8 @@ function ashKey(k){
  if(a.state){if(k==='Enter'){if(a.state==='Paused')a.state='';else ashStart()}return}
  if(k==='KeyL')return openPack()
  if(k==='KeyY')return openLoot()
- if(k==='Tab'){a.hero=(a.hero+1)%3;ashFx(a,ice,'',100);return}
+ if(k==='KeyT'){S.ashAuto=!S.ashAuto;save();return}
+ if(k==='Tab'){a.hero=(a.hero+1)%5;S.ashHero=a.hero;save();ashFx(a,ice,'',100);return}
  if(k==='KeyF'&&a.pots&&a.hp<a.cap){a.hp=min(a.cap,a.hp+a.cap*.48);a.pots--;ashFx(a,'#80ef98','Heal');sound(410,1080);return}
  if(k==='Space'&&!a.roll){
  let u=Math.atan2((my-334)/.56,mx-640)
@@ -2571,12 +2573,18 @@ function ashKey(k){
  if(h===0)blast(a,265,1.7,ice)
  if(h===1){if(e&&ashD(a,e)<540){a.x=e.x-38;a.y=e.y;a.inv=25}blast(a,213,2,gold)}
  if(h===2)a.pet=480
+ if(h===3){if(e&&ashD(a,e)<545){ashFx(a,ice,'',0,e);a.x=e.x+34;a.y=e.y;ashBound(a)}a.inv=35;blast(a,165,2.4,ice)}
+ if(h===4){blast(a,235,1.65,gold);a.shield=max(a.shield,35)}
  }else if(i===1){
  if(h===0){for(let b of a.foes)if(ashD(a,b)<450){ashHit(b,d*.85);ashFx(a,ice,'',0,b)}}
  if(h===1){blast(a,285,1.3,'#ff693b');for(let b of a.foes)if(ashD(a,b)<285)b.stun=80}
  if(h===2)a.hp=min(a.cap,a.hp+a.cap*.24),ashFx(a,'#65ffb0','Renewal',125)
+ if(h===3){blast(a,325,1,ice);for(let b of a.foes)if(ashD(a,b)<325)b.stun=95}
+ if(h===4){for(let b of a.foes)if(!b.b&&ashD(a,b)<395){b.x=a.x+(b.x-a.x)*.18;b.y=a.y+(b.y-a.y)*.18}blast(a,175,1.1,'#c796fa')}
  }else if(!h){a.gun=!a.gun;a.cd[i]=18}
  else if(h===1)a.shield=min(a.cap*.55,a.cap-a.hp+25)
+ else if(h===3)a.inv=135
+ else if(h===4){a.guardTime=220;a.shield=max(a.shield,a.cap*.35)}
  else blast(e&&ashD(a,e)<500?e:a,255,1.5,'#cb8aff')
 }
 function ashBound(a){let d=hypot(a.x,a.y);if(d>1080){a.x*=1080/d;a.y*=1080/d}}
@@ -2588,14 +2596,19 @@ function ashWalk(o,p,v){
 function ashTick(){
  let a=ash;if(a.state)return
  a.time++;a.energy=min(100,a.energy+.12)
- for(let k of ['inv','attack','roll','pet','petCD'])if(a[k])a[k]--
+ for(let k of ['inv','attack','roll','pet','petCD','flash','guardTime'])if(a[k])a[k]--
  a.cd=a.cd.map(n=>max(n-1,0));a.fx=a.fx.filter(o=>--o.life>0)
  let dx=(keys.KeyD||0)-(keys.KeyA||0),dy=(keys.KeyS||0)-(keys.KeyW||0)
  a.moving=false
  if(dx||dy){a.dest=a.target=null;ashWalk(a,{x:a.x+dx*10,y:a.y+dy*10},5.7)}
  else if(a.dest){ashWalk(a,a.dest,5.7);if(!a.moving||hypot(a.x,a.y)>1079)a.dest=null}
- let e=a.target||(keys.KeyJ?ashNear():null)
- if(e){if(!dx&&!dy&&ashD(a,e)>(a.hero===2||a.hero===0&&a.gun?450:98))ashWalk(a,e,5.7);ashAttack(e)}
+ stepRounds()
+ let near=ashNear(),range=a.hero===2||!a.hero&&a.gun?475:117
+ let e=a.target||(keys.KeyJ||S.ashAuto&&near&&ashD(a,near)<=range?near:null)
+ a.lock=e
+ if(e&&!a.hero&&a.gun&&!a.flash)a.aim=Math.atan2((e.y-a.y)*.56,e.x-a.x)
+ if(e){if((a.target||keys.KeyJ)&&!dx&&!dy&&ashD(a,e)>(a.hero===2||a.hero===0&&a.gun?450:98))ashWalk(a,e,5.7);ashAttack(e)}
+ if(a.ritual&&!a.boss&&hypot(a.x,a.y)<104){a.ritual=false;ashFx(a,gold,"Awakened",240)}
  if(a.pet&&!a.petCD){let b=ashNear();if(b&&ashD(a,b)<510){a.petCD=25;ashHit(b,(32+rank()*4)*(1+bonus(6)/100));ashFx(a,'#ff924c','',0,b)}}
  for(let b of a.foes){
  if(b.hp<=0)continue
@@ -2623,7 +2636,7 @@ function ashTick(){
  if(--z.life)return true
  ashFx(z,red,'',z.r)
  if(!a.inv&&ashD(z,a)<z.r){
- let d=Math.ceil(z.d*(1-bonus(1)/100)*(a.hero===1?.7:1))
+ let d=Math.ceil(z.d*(1-bonus(1)/100)*(a.hero===1?.7:a.hero===4?.8:1)*(a.guardTime?.4:1))
  a.hp-=max(0,d-a.shield);a.shield=max(0,a.shield-d);a.inv=22;ashFx(a,red,'−'+d);sound(99,30,.2)
  }
  return false
@@ -2633,12 +2646,14 @@ function ashTick(){
  for(let s of a.seals)if(!s.done&&!a.foes.some(b=>b.seal===s.id)){s.done=true;ashFx(s,gold,'Seal broken');sound(410,1080)}
  if(!a.foes.length){
  if(!a.boss){
+ if(!a.returning){a.returning=a.ritual=true;a.zones=[];a.dest=null;say('Carry the three embers to the central altar')}
+ if(a.ritual)return
  let hp=650+rank()*108+a.depth*92
  a.boss={x:0,y:0,b:true,id:bossArt(a.n),hp,max:hp,cd:80,face:1}
  a.foes.push(a.boss);a.zones=[];say(foes[a.n]+' has awakened at the center')
  }else{
  a.state='Depth cleared';S.depth++;S.xp+=100;S.bossWins++
- a.reward=credit(85+a.depth*10+(S.worn[3]<0?0:10*(S.worn[3]%6+1)));a.prizes=[rollLoot(),rollLoot(true)];save();sound(410,1080)
+ a.reward=credit(115+a.depth*10+(S.worn[3]<0?0:10*(S.worn[3]%6+1)));a.prizes=[rollLoot(),rollLoot(true)];save();sound(410,1080)
  }
  }
 }
@@ -2695,14 +2710,17 @@ function ashDraw(){
  for(let b of [...a.foes,a].sort((o,p)=>o.y-p.y)){
  let [x,y]=ashScreen(b),me=b===a,h=me?94:b.b?145:b.elite?90:68
  if(x< -100||x>1380||y<0||y>880)continue
- ashRing(x,y,h*.36,me?ice:a.target===b?gold:'#141423',2,'#050510aa')
+ ashRing(x,y,h*.36,me?ice:a.lock===b?gold:'#141423',2,'#050510aa')
  if(me&&a.inv)ashGlow(x,y-33,80,'#7bffff77')
  let pose=(me?a.attack:b.swing)?(me?a.attack:b.swing)>9?5:6:b.moving?runPose(t):0
  if(b.b)bossSprite(a.n,pose,x,y,h,b.face,!!b.flash)
  else sprite(me?ashIds[a.hero]:b.id,pose,x,y,h,b.face,!!b.flash)
+ if(me&&a.hero===0&&a.gun)drawRifle(a)
+ if(me&&a.hero===3&&a.inv)ashRing(x,y,55,ice)
  if(!me){box(x-25,y-h-11,50,6,ink);box(x-24,y-h-10,48*b.hp/b.max,4,b.elite?gold:red)}
  else if(a.shield)ashRing(x,y-40,66,ice,3,'#6acaff22')
  }
+ drawRounds(a)
  if(a.pet)for(let d of [-1,1]){
  let x=640+d*71,y=319+sin(t*.1)*6
  ashGlow(x,y,53,'#ff642aaa');poly(gold,x-22,y-22,x,y-9,x+22,y-22,x+15,y+6,x,y+16,x-15,y+6);dot(x-7,y,3,ink);dot(x+7,y,3,ink)
@@ -2718,12 +2736,13 @@ function ashDraw(){
  frameBox(20,18,300,103,'#0d0c16ef','#927553')
  txt('ASHFALL     /     DEPTH '+num(a.depth),39,45,15,gold)
  ser(towns[a.r],39,78,29)
- txt(a.boss?'Slay the guardian':'Break seals   '+a.seals.filter(s=>s.done).length+' / 3    •    '+a.foes.length+' enemies',39,105,16,ice)
+ let q=ashQuest(a);txt(q.text,39,105,16,ice);drawGuide(q.goal)
  if(a.boss){
  mid(foes[a.n],640,45,24,gold);meter(415,59,450,12,a.boss.hp/a.boss.max,red)
- }else{mid('Click to move or attack    •    WASD to move    •    Hold J to fight',640,43,16,white);mid('Hunt the red dots. Dodge red circles with Space.',640,68,16,gold)}
+ }else{mid('Click to move or attack    •    WASD to move    •    Hold J to fight',640,43,16,white);mid('Follow the gold arrow. Dodge red circles with Space.',640,68,16,gold)}
  dot(1168,109,91,'#060914da');dot(1168,109,86,'#242330');dot(1168,109,84,'#0d121e')
  for(let b of [...a.seals,...a.foes,a])dot(1168+b.x*.071,109+b.y*.071,b===a?6:b.b?8:b.hp?3.5:6,b===a?ice:b.hp?red:b.done?'#456876':gold)
+ button(1091,211,156,37,'T   Auto '+(S.ashAuto?'ON':'OFF'),()=>ashKey('KeyT'),S.ashAuto)
  if(S.ashRune)txt([null,'Fury   +25% damage','Ward   45% shield','Haste   −35% cooldowns'][S.ashRune],32,251,16,gold)
  button(22,134,141,37,'Gear   L',()=>ashKey('KeyL'));button(22,178,141,37,'Menu   Esc',()=>ashKey('Escape'))
  frameBox(202,600,876,108,'#0c0b15fa','#ac8556')
@@ -2734,7 +2753,7 @@ function ashDraw(){
  mid(j?'ENERGY':'LIFE',x,y-5,13,white);mid(Math.ceil(v)+' / '+cap,x,y+17,16,white)
  }
  let h=a.hero
- let row=[['Tab',ashNames[h],16+h,0],['J',h===0?a.gun?'Shoot':'Slash':h===1?'Claws':'Bolt',h===0?+a.gun:h===1?6:13,a.attack],...ashSkills.map((n,i)=>[['1','2','Q'][i],n[h],[[13,6,23],[7,10,12],[1,11,28]][i][h],a.cd[i]]),['Space','Dodge',8,a.roll],['F','Heal ×'+a.pots,29,0]]
+ let row=[['Tab',ashNames[h],16+h,0],['J',h===0?a.gun?'Shoot':'Slash':['','Claws','Bolt','Slice','Smash'][h],h===0?+a.gun:[0,6,13,0,10][h],a.attack],...ashSkills.map((n,i)=>[['1','2','Q'][i],n[h],[[13,6,23,8,10],[7,10,12,7,13],[1,11,28,9,11]][i][h],a.cd[i]]),['Space','Dodge',8,a.roll],['F','Heal ×'+a.pots,29,0]]
  row.forEach(([key,name,id,cd],i)=>{
  let x=302+97*i,hot=zoneBtn(x,609,94,87,()=>key==='J'?ashAttack(ashNear()):ashKey(key==='1'||key==='2'?'Digit'+key:key.length===1?'Key'+key:key))
  box(x,609,94,87,hot?'#443640':'#1b1925');icon(id,x+47,641,51)
@@ -2747,17 +2766,96 @@ function ashDraw(){
  buttons=[];box(0,0,1280,720,'#040611b8');frameBox(344,148,592,480,'#10101bf7',gold)
  ser(a.state,640,227,44,gold,'center')
  if(a.prizes.length){
- mid('+100 XP     •     +'+a.reward+' gold     •     Depth '+S.depth+' unlocked',640,274,18)
+ mid('Quest complete    •    +100 XP    •    +'+a.reward+' gold',640,274,18)
  a.prizes.forEach((id,i)=>{let x=510+260*i;if(id>=0)gem(id,x,335,86);mid(id<0?'Bonus gold':itemName(id),x,405,19,id<0?gold:hues[id%6])})
  mid('Choose one blessing for the next depth',640,441,16,ice)
  ;['+25% damage','45% shield','−35% cooldowns'].forEach((v,i)=>button(372+i*181,457,174,49,v,()=>{S.ashRune=i+1;save()},S.ashRune===i+1))
  }else{
- mid('Mark switches weapons. Zan steals life. Aya heals.',640,296,18)
+ mid('Tab swaps heroes. T toggles automatic attacks.',640,296,18)
  mid('1 costs 35 energy    •    2 costs 20    •    Q is free',640,336,18,ice)
  mid('Basic attacks regenerate energy. Y opens relics.',640,375,17)
  }
  button(399,542,210,61,'Title screen',()=>go('title'));button(626,542,252,61,a.state==='Paused'?'Resume':a.prizes.length?'Descend':'Retry',()=>ashKey('Enter'),true)
  }
+}
+
+S.ashAuto??=true
+function ashPick(){go('chooseAsh')}
+function chooseAshKey(k){
+ if(k==='Escape')return go('title')
+ if(k==='Enter')return ashStart()
+ if(/^(Digit|Numpad)[1-5]$/.test(k))pickAshHero(+k.at(-1)-1)
+}
+function pickAshHero(i){S.ashHero=i;save();ashStart()}
+function drawAshPick(){
+ let r=(S.depth-1)%10
+ skyline(r,2,r*span);box(0,0,1280,720,'#080918cf')
+ button(45,37,148,47,'Back   Esc',()=>go('title'))
+ mid('ASHFALL    /    DEPTH '+num(S.depth)+'    /    '+towns[r].toUpperCase(),640,64,16,gold)
+ ser('Choose your hero',640,123,46,white,'center')
+ mid('Click a hero or press 1–5 to start. Use Tab to switch during combat.',640,162,18,paper)
+ ashNames.forEach((name,i)=>{
+ let x=40+i*242,u=x+116,f=accent[ashIds[i]],hot=zoneBtn(x,196,232,386,()=>pickAshHero(i))
+ frameBox(x,196,232,386,hot?'#32314a':'#0c1222ed',hot?white:f)
+ ashGlow(u,333,113,f+'55');ashRing(u,397,72,f,2,'#07091288')
+ sprite(ashIds[i],hot?runPose(t):0,u,399,180)
+ txt('0'+(i+1),x+17,226,17,f)
+ if(i===(S.ashHero??0))txt('ENTER',x+215,226,14,gold,'right')
+ ser(name,u,448,25,white,'center')
+ mid(['Sword & rifle','Lifesteal tank','Healer & summoner','Frost assassin','Armored defender'][i],u,477,17,f)
+ ashSkills.forEach((v,j)=>mid(['1','2','Q'][j]+'   '+v[i],u,510+j*24,15,paper))
+ })
+ mid('The Ember Oath    •    Free the three seals, return their embers to the altar and defeat its guardian.',640,649,19,gold)
+}
+function fireRound(e,dmg){
+ let a=ash,u=Math.atan2(e.y-a.y,e.x-a.x),vx=cos(u),vy=sin(u)
+ a.aim=Math.atan2(vy*.56,vx);a.flash=4;a.attack=11
+ a.rounds.push({x:a.x+vx*32,y:a.y+vy*32,vx,vy,dmg:dmg*.72,ttl:23})
+ a.brass.push({x:a.x,y:a.y,vx:-a.face*(1+Math.random()*2),vy:-1.8,life:23})
+ sound(190,62,.12)
+}
+function stepRounds(){
+ let a=ash
+ a.brass=a.brass.filter(b=>{b.x+=b.vx;b.y+=b.vy;b.vy+=.32;return --b.life>0})
+ a.rounds=a.rounds.filter(b=>{
+ for(let i=0;i<3;i++){
+ b.x+=b.vx*9;b.y+=b.vy*9
+ let e=a.foes.find(e=>e.hp>0&&ashD(b,e)<(e.b?52:33))
+ if(e){ashHit(e,b.dmg,0);S.shots++;ashFx(e,gold,'',28);sound(321,52,.095);return false}
+ }
+ return --b.ttl>0
+ })
+}
+function drawRifle(a){
+ c.save();c.translate(640,296);c.rotate(a.aim);c.scale(1,cos(a.aim)<0?-1:1);c.translate(-a.flash*1.5,0)
+ box(-10,-6,47,13,'#0b0e18');box(2,-5,34,5,'#647386');box(16,4,9,13,'#141828')
+ box(33,-3,24,6,'#202432');box(38,-3,19,2,'#b8ad90');box(7,-10,12,5,ink)
+ if(a.flash){ashGlow(59,0,42,'#ffab39c9');poly(gold,54,0,67,-11,64,-4,82,0,64,4,67,11);dot(60,0,5,white)}
+ c.restore()
+}
+function drawRounds(a){
+ for(let b of a.rounds){
+ let [x,y]=ashScreen(b);c.save();c.translate(x,y-38);c.rotate(Math.atan2(b.vy*.56,b.vx))
+ box(-7,-2,11,4,'#d79338');dot(4,0,2,'#fffad0');box(-6,-2,8,1,white);c.restore()
+ }
+ for(let b of a.brass){let [x,y]=ashScreen(b);c.save();c.translate(x,y-38);c.rotate(b.life*.59);box(-3,-1,7,3,gold);c.restore()}
+}
+function ashQuest(a){
+ if(a.state==='Depth cleared')return {text:'The Ember Oath complete'}
+ if(a.boss)return {text:'5 / 5   Defeat '+foes[a.n],goal:a.boss}
+ if(a.ritual)return {text:'4 / 5   Return to the altar',goal:{x:0,y:0}}
+ let s=a.seals.find(s=>!s.done)
+ if(!s)return {text:'Bring back the embers'}
+ let pack=a.foes.filter(b=>b.seal===s.id).sort((b,c)=>ashD(a,b)-ashD(a,c))
+ return {text:(1+a.seals.filter(s=>s.done).length)+' / 5   '+['Dawn','Dusk','Night'][s.id]+' seal   •   '+pack.length+' left',goal:pack[0]}
+}
+function drawGuide(o){
+ if(!o||ash.state)return
+ let [x,y]=ashScreen(o),u=Math.atan2(y-334,x-640),d=hypot(x-640,y-334)
+ if(ash.ritual){ashRing(x,y,104,gold,4,'#ffc47533');ashGlow(x,y,104,'#ffc47588');mid('ALTAR',x,y-64,18,gold)}
+ if(d<68){ashRing(x,y,47,gold);return}
+ c.save();c.translate(640,334);c.rotate(u);c.translate(min(d-28,122+sin(t*.08)*6),0)
+ poly(ink,-18,-16,21,0,-18,16,-10,0);poly(gold,-13,-12,16,0,-13,12,-6,0);c.restore()
 }
 
 </script></html>
