@@ -283,7 +283,14 @@ let S={won:0,coin:90,blade:0,level:[0,-1,-1],gun:0,shoot:false,tasks:{},kills:0,
 let saveSlot='samraiMark',worldProfile=null,ashProfile=null
 const starterData=JSON.stringify(S)
 try{Object.assign(S,JSON.parse(localStorage.samraiMark||'{}'))}catch{saveOK=false}
-function save(){try{localStorage[saveSlot]=JSON.stringify(S)}catch{saveOK=false}}
+let paired=false
+function writeProfile(data){
+ if(!paired){localStorage[saveSlot]=JSON.stringify(data);return}
+ let pair=JSON.parse(localStorage.samraiCampaigns)
+ pair[saveSlot==='samraiMark'?'ash':'world']=data
+ localStorage.samraiCampaigns=JSON.stringify(pair)
+}
+function save(){try{writeProfile(S)}catch{saveOK=false}}
 let tank=false,health=[100,240],armor=[35,90],stored=0,guard=0,crouch=0,slam=0,quake=0,origin=0,side=1,repair=0
 let allies=[],shield=0,veil=0,fadeCD=0,stars=0,rescue=null,progress=0
 let town=0,npc=0,stage=0,p,boss,enemies,bullets,sparks,plats,frame,shake,combo,chain,cinema,wonTime
@@ -683,7 +690,7 @@ function menus(){
 }
 function closeMenu(){go(mode==='help'?back:mode==='map'?mapFrom:'town')}
 function press(k){
- if(mode==='resetWorld'){if(k==='Escape')go('title');return}
+ if(mode==='resetWorld'||mode==='resetAll'){if(k==='Escape')go('title');return}
  
  if(mode==='title'&&k==='KeyW')return start()
  if(mode==='smith')return smithKey(k);if(mode==='chooseAsh')return chooseAshKey(k);if(mode==='ash')return ashKey(k)
@@ -773,7 +780,7 @@ function draw(now){
  dt+=min(now-last,80);last=now
  while(dt>=1000/60){dt-=1000/60;t++;if(mode==='grid'&&page===4&&moveStep===null)moveTime+=slow?.5:1;if(mode==='studio')clock+=slow?.5:1;if(timer)timer--;if(mode==='ash')ashTick();else if(mode==='fight')tick()}
  buttons=[];box(0,0,1280,720,ink)
- if(mode==='resetWorld')resetPanel();else if(mode==='smith')drawSmith();else if(mode==='chooseAsh')drawAshPick();else if(mode==='ash')ashDraw();else if(mode==='shrine')drawShrine();else if(mode==='talk')dialogue();else if(mode==='loot')lootGrid();else if(mode==='lobby')lobby();else if(mode==='result')result();else if(mode==='atlas'||mode==='portals')atlas();else if(mode==='hunts')hunts();else if(mode==='gear')inventory();else if(mode==='grid')grid();else if(mode==='studio')gallery();else if(mode==='title')title();else if(mode==='town')townScreen();else if(mode==='fight')arena();else menus()
+ if(mode==='resetAll')resetAllPanel();else if(mode==='resetWorld')resetPanel();else if(mode==='smith')drawSmith();else if(mode==='chooseAsh')drawAshPick();else if(mode==='ash')ashDraw();else if(mode==='shrine')drawShrine();else if(mode==='talk')dialogue();else if(mode==='loot')lootGrid();else if(mode==='lobby')lobby();else if(mode==='result')result();else if(mode==='atlas'||mode==='portals')atlas();else if(mode==='hunts')hunts();else if(mode==='gear')inventory();else if(mode==='grid')grid();else if(mode==='studio')gallery();else if(mode==='title')title();else if(mode==='town')townScreen();else if(mode==='fight')arena();else menus()
  if(mode==="fight"){
  trailHUD();wolfHUD()
  if(!practice&&!match)button(182,roaming?155:315,150,32,'L   Field kit',()=>openPack())
@@ -1687,6 +1694,7 @@ function mainMenu(){
  icon(id,x+39,y+38,67);txt(n,x+80,y+46,22,white)
  if(k)txt(k,x+265,y+45,13,i===0?paper:gold,'right')
  })
+ button(674,634,266,49,'Restart all modes',()=>go('resetAll'))
  button(956,634,270,49,'Restart open world',()=>go('resetWorld'))
  button(504,629,126,54,'Field kit   L',()=>openPack());badge(0,56,628,52);txt('LV '+rank()+'   /   '+towns[sector(S.pos)],123,647,17,white);meter(123,661,222,6,rank()===54?1:S.xp%100/100,ice)
  txt(xpText(),123,687,14,muted);icon(14,416,654,46);txt(''+S.coin,444,662,20,gold)
@@ -1774,7 +1782,7 @@ function moveCopy(action){
  drops[pick]--;coin+=goldReward(5*(1+pick%6))
  }else return
  let next={...S,drops,spares,coin}
- try{localStorage[saveSlot]=JSON.stringify(next)}catch{return say('Storage unavailable. No changes made.')}
+ try{writeProfile(next)}catch{return say('Storage unavailable. No changes made.')}
  S=next;buttons=[];sound(350,780)
 }
 function extraGrid(){
@@ -2186,7 +2194,7 @@ function purchase(i,expected){
  else if(i===1)next.plating=level
  else if(i===2)next.income=level
  else next.level[i-3]=level
- try{localStorage[saveSlot]=JSON.stringify(next)}
+ try{writeProfile(next)}
  catch{say('Could not save. No gold spent.');return}
  S=next;saveOK=true;spentAt=t;buttons=[]
  sound(400,1200)
@@ -2927,7 +2935,7 @@ function buySmith(h,i,item){
  let next=JSON.parse(JSON.stringify(S))
  next.coin-=item.price;next.smith.stock[h][i].sold=true
  next.ashKit[h][i]={...item,depth:S.depth}
- try{localStorage[saveSlot]=JSON.stringify(next)}catch{return say('Save failed. Your gold is unchanged.')}
+ try{writeProfile(next)}catch{return say('Save failed. Your gold is unchanged.')}
  S=next;buttons=[];sound(410,1080);timer=0
 }
 function smithKey(k){
@@ -2985,17 +2993,53 @@ function selectWorld(data){
  worldProfile=S=data;saveSlot='samraiWorld'
  pick=S.lastDrop??0;town=regional=sector(S.pos);board=town
 }
-function restartWorld(restore=false){
- if(mode!=='resetWorld')return
- try{
- const data=restore?JSON.parse(localStorage.samraiWorldBackup):{
+function freshWorld(){
+ return {
  ...JSON.parse(starterData),music:S.music,trained:false,xp:0,kit:[0,0,0,2,3],
  bossWins:0,clears:[],visits:[0],relics:[],pos:hamlet(0),hunts:[false,false],
  drops:Array(60).fill(0),worn:Array(10).fill(-1),spares:Array(20).fill(-1),
  income:0,plating:0,solved:[]}
+}
+function freshAsh(){
+ return {...freshWorld(),depth:1,ashRune:0,ashAuto:true,ashHero:0,ashKit:ashNames.map(()=>[null,null,null])}
+}
+let canUndoAll=false
+function restartAll(restore=false){
+ if(mode!=='resetAll')return
+ let next,old
+ try{
+ old={world:S,ash:worldProfile?ashProfile:S}
+ next=restore?JSON.parse(localStorage.samraiAllBackup):{world:freshWorld(),ash:freshAsh()}
+ if(!next?.world?.kit||!next?.ash?.ashKit)throw Error('Missing backup')
+ const encoded=JSON.stringify(next),backup=JSON.stringify(old)
+ // Store both campaigns in one write, leaving the old pair recoverable.
+ localStorage.samraiAllBackup=backup
+ localStorage.samraiCampaigns=encoded
+ }catch{return say('Save failed. Progress was not reset.')}
+ canUndoAll=true;paired=true;ashProfile=next.ash;worldProfile=next.world
+ selectWorld(next.world)
+ roaming=practice=false;match=gate=ash=null;bench.clear();lesson=0;spentAt=-Infinity
+ for(let camp of patrols)camp.ready=0
+ go('title');say(restore?'Previous saves restored':'All modes reset    •    Level 1    /    Ashfall depth 1')
+}
+function resetAllPanel(){
+ panelBG();frameBox(202,100,876,520,'#101928',gold)
+ mid('OPEN WORLD    /    TEAM ARENA    /    ASHFALL',640,169,17,gold)
+ ser('Restart all modes?',640,239,47,white,'center')
+ mid('Start at level 1 with starter gear and 90 gold. Ashfall returns to depth 1.',640,301,19,paper)
+ mid('This resets XP, items, upgrades, training and quests on this browser.',640,343,18,ice)
+ mid('Your previous saves can be restored from this menu.',640,387,17,muted)
+ button(330,432,273,63,'Cancel    Esc',()=>go('title'))
+ button(623,432,328,63,'Restart all modes',()=>restartAll(),true)
+ if(canUndoAll)button(448,523,384,52,'Restore previous saves',()=>restartAll(true))
+}
+function restartWorld(restore=false){
+ if(mode!=='resetWorld')return
+ try{
+ const data=restore?JSON.parse(localStorage.samraiWorldBackup):freshWorld()
  if(!data||!Array.isArray(data.drops))throw Error('No save')
  localStorage.samraiWorldBackup=JSON.stringify(S)
- localStorage.samraiWorld=JSON.stringify(data)
+ if(paired)writeProfile(data);else localStorage.samraiWorld=JSON.stringify(data)
  canUndoWorld=true;selectWorld(data)
  }catch{return say('Could not save. Your active game is unchanged.')}
  for(let camp of patrols)camp.ready=0
@@ -3015,10 +3059,14 @@ function resetPanel(){
  if(canUndoWorld)button(448,523,384,52,'Restore previous world',()=>restartWorld(true))
 }
 try{
- if(localStorage.samraiWorld)selectWorld(JSON.parse(localStorage.samraiWorld))
+ if(localStorage.samraiCampaigns){
+ let pair=JSON.parse(localStorage.samraiCampaigns)
+ paired=true;worldProfile=pair.world;ashProfile=pair.ash;selectWorld(pair.world)
+ }else if(localStorage.samraiWorld)selectWorld(JSON.parse(localStorage.samraiWorld))
  canUndoWorld=!!localStorage.samraiWorldBackup
- if(window.location?.hash==='#restart-world'){
- go('resetWorld')
+ canUndoAll=!!localStorage.samraiAllBackup
+ if(['#restart-world','#restart-all'].includes(window.location?.hash)){
+ go(window.location.hash==='#restart-all'?'resetAll':'resetWorld')
  history.replaceState(null,'',location.pathname+location.search)
  }
 }catch{saveOK=false}
