@@ -374,8 +374,34 @@ function smash(){
  for(let i=0;i<12;i++)burst(origin+i*43*side,610,gold,9)
 }
 let resistCarry=0
+// Use actual sword damage, excluding overkill. Preserve fractional healing.
+function bladeDrain(hero,cap,dealt){
+ if(hero.hp<=0||hero.hp>=cap||dealt<=0)return
+ let before=hero.hp
+ hero.hp=min(cap,Math.round((before+dealt*.05)*100)/100)
+ const gain=+((hero.hp-before).toFixed(2))
+ if(hero===p){hero.recovered=gain;hero.glow=26;burst(hero.x,hero.y-42,'#61ffb0',3)}
+ else ashFx(hero,'#61ffb0','+'+gain)
+}
+function lastDodge(hero,cap){
+ if(hero.dodgeUsed||hero.hp<=0||hero.hp*10>=cap)return false
+ hero.dodgeUsed=true;hero.inv=24
+ if(hero===p){
+  let foe=target(),end=roaming?extent:1280
+  hero.rollDir=hero.x<210?1:hero.x>end-210?-1:sign(hero.x-(foe?.x??hero.x))||hero.face
+  hero.roll=13;hero.hook=null;hero.slide=hero.swing=crouch=hero.vx=hero.lock=0
+  say('Mark   •   Last dodge')
+ }else{
+  let foe=ashNear(),angle=hypot(hero.x,hero.y)>865?Math.atan2(-hero.y,-hero.x):foe?Math.atan2(hero.y-foe.y,hero.x-foe.x):0
+  hero.dest=hero.target=null;hero.x+=194*cos(angle);hero.y+=194*sin(angle);ashBound(hero)
+  ashFx(hero,ice,'Last dodge',115)
+ }
+ sound(480,950,.16)
+ return true
+}
 function hurt(d){
  if(practice||ward||shield||veil||p.inv>0||p.dash||p.roll)return
+ if(heroIndex()===0&&lastDodge(p,hpMax()))return
  d=superExpert(Math.ceil(d*(match?1:1.2+.014*(rank()-1))*(has(4)?.7:1)));resistCarry+=d*bonus(1);d-=floor(resistCarry/100);resistCarry%=100
  let block=tank?min(d,guard):0;guard-=block;d-=block
  if(tank)stored=min(150,stored+d)
@@ -390,6 +416,8 @@ function hit(e,d,kind,zan=tank,rate=.15){
  if(e.b&&has(2)&&!p.soulCD){p.hp=min(hpMax(),p.hp+8);p.soulCD=180}
  if(e.b||kind)sound(321,52,.095)
  d=Math.ceil(d*(1+(bonus(0)+(e.b?bonus(5):0))/100)*(1+.02*(rank()-1))*(e.b&&kind===(stage%2?'shots':'cuts')?1.35:1))
+ if(kind==='shots')d=markShot(d)
+ if(kind==='cuts'&&heroIndex()===0&&S.kit[0]>=0)bladeDrain(p,hpMax(),min(d,e.hp))
  if(zan)siphon(min(d,e.hp),rate);if(kind==="cuts"||d>=83)freeze=3;e.hp-=d;e.flash=6;combo++;chain=80;shake=3;burst(e.x,e.y-(e.b?66:28),gold,7)
  if(e.hp<=0){burst(e.x,e.y-40,red,35);if(match){match.queue.push({role:e.role,wait:330});return}if(!e.b){S.kills++;if(p.hp>0&&bonus(4))p.hp=min(hpMax(),p.hp+1+S.worn[4]%6);if(roaming&&e.camp){e.camp.ready=t+1800;S.xp+=10;checkpoint()}if(has(2))p.hp=min(hpMax(),p.hp+8)}}
 }
@@ -418,7 +446,7 @@ function attack(){if(p.leap||p.roll||p.hook)return;if(summoner)return bolt(p.x,p
  }else{
  let i=S.gun,l=S.level[i],a=Math.atan2(e.y-(e.b?65:25)-p.y+(p.slide?16:36),e.x-p.x),v=[22,38,13][i]
  p.aim=a;p.cd=Math.ceil([6,4,39][i]*(has(6)?.75:1))
- bullets.push({x:p.x,y:p.y-(p.slide?16:36),zan:tank,dx:cos(a)*v,dy:sin(a)*v,d:gunDamage(i,l),i,l:112,seen:new Set()})
+ bullets.push({x:p.x,y:p.y-(p.slide?16:36),zan:tank,dx:cos(a)*v,dy:sin(a)*v,d:baseShot(i,l),i,l:112,seen:new Set()})
  sound([190,1050,90][i],45,.1,'square')
  }
 }
@@ -897,7 +925,7 @@ function kitStat(j,id){
  if(j>=5)return effectsOf(id)
  if(j>=3)return roles[id]+'  •  '+({2:'Cut',3:'Volley',6:'Heal',7:'Shield'})[id]
  if(j===2)return (35+id*30+5*S.plating+bonus(8))+' / '+(90+id*30+5*S.plating+bonus(8))+' armor'
- return (j===0?28+id*7:gunDamage(id,S.level[id]))+' damage'
+ return j===0?(28+id*7)+' DMG • 5% lifesteal':gunDamage(id,S.level[id])+' damage'
 }
 function inventory(){
  c.drawImage(kitFrame,0,0);box(0,0,1280,720,'#030815ba')
@@ -934,7 +962,7 @@ function inventory(){
  if(owned)button(x+9,y+72,179,34,on?'Unequip':slot===3||slot===4?S.kit.includes(id,3)?'Move here':'Equip':'Equip',()=>switchItem(slot,id),!on)
  else mid(['Visit forge','Visit gunsmith','Requires Lv 3'][slot]||'Undiscovered',x+98,y+95,15,muted)
  })
- let note=slot>=5?'One per type. Defeat bosses to collect more.':slot>=3?'Choose an ally to fill this party slot.':slot===2?'Armor values show Mark / Zan. Heavy plates unlock at Lv 3.':slot===1?'Buy and upgrade firearms in town.':'Forge blades in town. An empty slot uses fists.'
+ let note=slot>=5?'One per type. Defeat bosses to collect more.':slot>=3?'Choose an ally to fill this party slot.':slot===2?'Armor values show Mark / Zan. Heavy plates unlock at Lv 3.':slot===1?'Buy and upgrade firearms in town.':'Mark auto-dodges one hit below 10% HP. Empty slot uses fists.'
  txt(note,207,623,16,muted)
  button(880,598,195,37,'Inventory   Y',()=>openLoot())
 }
@@ -1726,7 +1754,8 @@ function heroHUD(){
  let z=heroIndex()
  c.save();if(summoner)c.filter='hue-rotate(94deg) saturate(1.6)';badge(summoner?6:z,17,14,75);c.restore()
  txt(summoner?'AYA':tank?'ZAN THE GREAT':'MARK',105,32,18,white)
- txt(max(0,p.hp)+' / '+hpMax(),334,32,15,white,'right')
+ txt(Math.ceil(max(0,p.hp))+' / '+hpMax(),334,32,15,white,'right')
+ if(z===0&&!practice)txt(p.dodgeUsed?'Dodge used':'Dodge <10%',170,32,13,p.dodgeUsed?muted:ice)
  meter(105,43,229,10,p.hp/hpMax(),tank?gold:'#fa594a')
  meter(105,58,229,5,armor[z]/max(1,protection(tank)),ice)
  txt('Armor '+armor[z]+'   •   '+(tank?'Shield '+guard:'Level '+rank()),105,84,15,muted)
@@ -2316,7 +2345,9 @@ S.plating??=0
 const shopLimit=9
 const stock=['Katana','Armor','Gold find',...guns]
 const stockIcons=[0,4,14,1,2,3]
-const gunDamage=(id,level)=>[10,9,83][id]+[3,3,23][id]*level
+const baseShot=(id,level)=>[10,9,83][id]+[3,3,23][id]*level
+const markShot=damage=>Math.max(1,Math.round(damage*.30))
+const gunDamage=(id,level)=>markShot(baseShot(id,level))
 const goldReward=base=>Math.round(base*(100+5*S.income+bonus(9))/100)
 function credit(base){let amount=goldReward(base);S.coin+=amount;return amount}
 function offer(i){
@@ -2542,7 +2573,7 @@ function trailHUD(){
  let x=roaming||practice?182:177,y=roaming?117:practice?141:277
  button(x,y,150,32,p.rollCD?'Dodge  '+(p.rollCD/60).toFixed(1)+'s':'Z   Dodge',()=>press('KeyZ'))
  if(!summoner&&p.hp>0&&p.hp<floor(hpMax()*.3)){box(17,practice?180:roaming?230:355,180,26,ink);mid('Regen   +3% per sec',107,practice?199:roaming?245:336,15,'#91ffbf')}
- if(p.glow)mid('+'+p.recovered+' HP',clamp(p.x-(roaming?cam:0),50,1220),max(201,p.y-134),19,'#89ffb1')
+ if(p.glow)mid('+'+(+p.recovered.toFixed(2))+' HP',clamp(p.x-(roaming?cam:0),50,1220),max(201,p.y-134),19,'#89ffb1')
  if(roaming)button(1000,194,258,40,'N    Talk to '+guideName(regional),talk)
 }
 const localName=(r,k)=>folks[4*r+k]
@@ -2709,7 +2740,7 @@ function ashFx(o,col,str='',rad=0,end=null){
  let duration=str?46:16
  ash.fx.push({x:o.x,y:o.y,col,str,rad,end:end&&{x:end.x,y:end.y},life:duration,duration})
 }
-function ashHit(e,d,source=ash.hero){
+function ashHit(e,d,source=ash.hero,weapon=null){
  let a=ash
  if(e.hp<=0)return
  let crit=Math.random()<.15
@@ -2717,6 +2748,8 @@ function ashHit(e,d,source=ash.hero){
  let finisher=a.combo===3
  if(finisher)a.energy=min(100,a.energy+6)
  d=Math.ceil(d*(1+smithStat(source,0)/100)*(finisher?1.45:1)*(a.counter?1.35:1)*(S.ashRune===1?1.25:1)*(crit?1.8:1)*(1+(bonus(0)+(e.b?bonus(5):0))/100))
+ if(source===0&&weapon==='gun')d=markShot(d)
+ if(source===0&&weapon==='blade')bladeDrain(a,a.cap,min(d,e.hp))
  e.hp-=d;e.flash=6;ashFx(e,finisher?ice:crit?gold:white,d+(finisher?' ×3':crit?'!':''))
  if(source===1)a.hp=min(a.cap,a.hp+Math.ceil(d*.09))
  if(e.hp<=0){ashFx(e,red,'',85);if(a.target===e)a.target=null}
@@ -2728,7 +2761,7 @@ function ashAttack(e){
  let dmg=25+rank()*4+(a.hero===0?(a.gun?max(0,S.level[S.gun])*4:max(0,S.kit[0])*6):5)
  if(!a.hero&&a.gun){fireRound(e,dmg);return}
  if(range>120){ashFx(a,ice,'',0,e);ashHit(e,dmg*.76);sound(480,70,.1)}
- else{ashFx(a,a.hero?gold:ice,'',130);for(let f of ash.foes)if(ashD(a,f)<135)ashHit(f,dmg);sound(640,70,.1)}
+ else{ashFx(a,a.hero?gold:ice,'',130);for(let f of ash.foes)if(ashD(a,f)<135)ashHit(f,dmg,a.hero,'blade');sound(640,70,.1)}
 }
 function ashKey(k){
  if(k==='KeyB')return openSmith()
@@ -2752,7 +2785,7 @@ function ashKey(k){
  if(i<0||a.cd[i])return
  if(a.energy<ashCost[i])return say('Recover energy with basic attacks')
  a.energy-=ashCost[i];a.cd[i]=Math.ceil(ashTimes[i]*(S.ashRune===3?.65:1))
- let h=a.hero,d=62+rank()*7,e=ashNear(),blast=(o,r,p,f)=>{ashFx(o,f,'',r);for(let b of a.foes)if(ashD(o,b)<r)ashHit(b,d*p)}
+ let h=a.hero,d=62+rank()*7,e=ashNear(),blast=(o,r,p,f)=>{ashFx(o,f,'',r);for(let b of a.foes)if(ashD(o,b)<r)ashHit(b,d*p,h,h===0?'blade':null)}
  sound(150,50,.17)
  if(i===0){
  if(h===0)blast(a,265,1.7,ice)
@@ -2837,6 +2870,7 @@ function ashTick(){
  if(--z.life)return true
  ashFx(z,red,'',z.r)
  if(!a.inv&&ashD(z,a)<z.r){
+ if(a.hero===0&&lastDodge(a,a.cap))return false
  let d=superExpert(Math.ceil(z.d*(1-bonus(1)/100)*100/(100+smithStat(a.hero,1))*(a.hero===1?.7:a.hero===4?.8:1)*(a.guardTime?.4:1)))
  a.hp-=max(0,d-a.shield);a.shield=max(0,a.shield-d);a.inv=22;ashFx(a,red,'−'+d);sound(99,30,.2)
  }
@@ -2964,6 +2998,7 @@ function ashDraw(){
  mid(j?'ENERGY':'LIFE',x,y-5,13,white);mid(Math.ceil(v)+' / '+cap,x,y+17,16,white)
  }
  if(a.counter||a.combo)mid(a.counter?'COUNTER   +35% damage':'Hit chain    '+a.combo+' / 3',640,583,17,a.counter?ice:gold)
+ if(!a.hero){frameBox(21,531,234,54,ink,ice);txt('Sword lifesteal   5%',34,552,15,'#83f4ac');txt('Auto dodge <10%   '+(a.dodgeUsed?'Spent':'Ready'),34,573,15,a.dodgeUsed?muted:ice)}
  let h=a.hero
  let row=[['Tab',ashNames[h],16+h,0],['J',h===0?a.gun?'Shoot':'Slash':['','Claws','Bolt','Slice','Smash'][h],h===0?+a.gun:[0,6,13,0,10][h],a.attack],...ashSkills.map((n,i)=>[['1','2','Q'][i],n[h],[[13,6,23,8,10],[7,10,12,7,13],[1,11,28,9,11]][i][h],a.cd[i]]),['Space','Dodge',8,a.roll],['F','Heal ×'+a.pots,29,0]]
  row.forEach(([key,name,id,cd],i)=>{
@@ -3019,7 +3054,7 @@ function drawAshPick(){
  txt('0'+(i+1),x+17,226,17,f)
  if(i===(S.ashHero??0))txt('ENTER',x+215,226,14,gold,'right')
  ser(name,u,448,25,white,'center')
- mid(['Sword & rifle','Lifesteal tank','Healer & summoner','Frost assassin','Armored defender'][i],u,477,17,f)
+ mid(['5% sword lifesteal','Lifesteal tank','Healer & summoner','Frost assassin','Armored defender'][i],u,477,17,f)
  ashSkills.forEach((v,j)=>mid(['1','2','Q'][j]+'   '+v[i],u,510+j*24,15,paper))
  })
  mid('The Ember Oath    •    Free the three seals, return their embers to the altar and defeat its guardian.',640,649,19,gold)
@@ -3038,7 +3073,7 @@ function stepRounds(){
  for(let i=0;i<3;i++){
  b.x+=b.vx*9;b.y+=b.vy*9
  let e=a.foes.find(e=>e.hp>0&&ashD(b,e)<(e.b?52:33))
- if(e){ashHit(e,b.dmg,0);S.shots++;ashFx(e,gold,'',28);sound(321,52,.095);return false}
+ if(e){ashHit(e,b.dmg,0,'gun');S.shots++;ashFx(e,gold,'',28);sound(321,52,.095);return false}
  }
  return --b.ttl>0
  })
