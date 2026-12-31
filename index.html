@@ -267,8 +267,8 @@ function sound(a,b,d=.1,type='triangle'){
 function wake(){unlockedSound=true;if(!ac&&window.AudioContext)ac=new AudioContext();ac?.resume()}
 function say(s){toast=s;timer=150}
 function go(m){
- if(m==='title'&&worldProfile&&saveSlot==='samraiMark'){
- ashProfile=S;S=worldProfile;saveSlot='samraiWorld';pick=S.lastDrop??0
+ if(m==='title'&&worldProfile&&saveSlot==='ash'){
+ ashProfile=S;S=worldProfile;saveSlot='world';pick=S.lastDrop??0
  }
  if(m==='map'){mapFrom=mode==='gear'?kitBack:mode;board=roaming?regional:mode==='win'?region():town;if(roaming)checkpoint()};if(m==='lobby'&&!S.trained)return training();mode=m;keys={};buttons=[];timer=0}
 const towns=['Red Pine','Salt Harbor','Jade Hollow','Frost Bell','Glass Dunes','Violet Reach','Cinder Gate','Nightspire','Storm Bay','Sun Crown']
@@ -280,15 +280,13 @@ const skills=['Air jump','Quick dash','Soul leech','Piercing rounds','Iron skin'
 const effects=['Jump again in the air','Dash recovers faster','Boss hits heal 8 HP every 3s','Bullets pierce foes','Take 30% less damage','Increase sword reach','Shoot 25% faster','Revive once per arena']
 const guns=['Rifle','Laser','RPG'],swords=['Reed','Gale','Lotus','Tiger','Moon','Tempest','Dawn','Dragon','Starfall']
 let S={won:0,coin:90,blade:0,level:[0,-1,-1],gun:0,shoot:false,tasks:{},kills:0,cuts:0,zips:0,dashes:0,shots:0}
-let saveSlot='samraiMark',worldProfile=null,ashProfile=null
+// Keep the Wardens release separate from every earlier save and backup.
+let saveSlot='world',worldProfile=null,ashProfile=null
 const starterData=JSON.stringify(S)
-try{Object.assign(S,JSON.parse(localStorage.samraiMark||'{}'))}catch{saveOK=false}
-let paired=false
 function writeProfile(data){
- if(!paired){localStorage[saveSlot]=JSON.stringify(data);return}
- let pair=JSON.parse(localStorage.samraiCampaigns)
- pair[saveSlot==='samraiMark'?'ash':'world']=data
- localStorage.samraiCampaigns=JSON.stringify(pair)
+ const pair=JSON.parse(localStorage.samraiWardens||'null')||{world:worldProfile,ash:ashProfile}
+ pair[saveSlot]=data
+ localStorage.samraiWardens=JSON.stringify(pair)
 }
 function save(){try{writeProfile(S)}catch{saveOK=false}}
 let tank=false,health=[100,240],armor=[35,90],stored=0,guard=0,crouch=0,slam=0,quake=0,origin=0,side=1,repair=0
@@ -1740,7 +1738,7 @@ function mainMenu(){
  if(art.naturalWidth)c.drawImage(art,0,0,1280,720)
  let g=c.createLinearGradient(0,0,840,0);g.addColorStop(0,'#060b14e8');g.addColorStop(.6,'#060b148f');g.addColorStop(1,'#060b1400');box(0,0,850,720,g)
  leaves(red)
- txt('A S H F A L L    /    D U N G E O N S',62,68,16,gold)
+ txt('W A R D E N S    /    S E A S O N   1',62,68,16,gold)
  c.save();c.translate(62,0);c.transform(1,-.036,-.075,1,13,0)
  ser('SAMRAI',0,183,108,white);ser('MARK',0,306,137,red);c.restore()
  ;[[13,'Play Ashfall','ENTER',ashPick],[6,S.trained?'Team arena':'Arena locked','A',()=>go('lobby')],[24,S.trained?'Open world':'World training','W',start],[25,S.trained?'Town':'Town locked','',()=>home(sector(S.pos))],[11,'Portals','',openPortals],[31,'Boss grid','',()=>go('map')]].forEach(([id,n,k,fn],i)=>{
@@ -2913,7 +2911,7 @@ function ashDraw(){
 
 S.ashAuto??=true
 function ashPick(){
- if(worldProfile){worldProfile=S;S=ashProfile;saveSlot='samraiMark';pick=S.lastDrop??0}
+ if(worldProfile){worldProfile=S;S=ashProfile;saveSlot='ash';pick=S.lastDrop??0}
  go('chooseAsh')
 }
 function chooseAshKey(k){
@@ -3072,11 +3070,11 @@ function bossVolley(a,b,fury){
  if(k===3)b.echo=fury?3:2
 }
 
-// Older versions used one combined save. Only split it on an explicit world reset.
+// Open World and Team Arena share a party. Ashfall has its own profile.
 let canUndoWorld=false
 function selectWorld(data){
  if(!worldProfile)ashProfile=S
- worldProfile=S=data;saveSlot='samraiWorld'
+ worldProfile=S=data;saveSlot='world'
  pick=S.lastDrop??0;town=regional=sector(S.pos);board=town
 }
 function freshWorld(){
@@ -3095,14 +3093,14 @@ function restartAll(restore=false){
  let next,old
  try{
  old={world:S,ash:worldProfile?ashProfile:S}
- next=restore?JSON.parse(localStorage.samraiAllBackup):{world:freshWorld(),ash:freshAsh()}
+ next=restore?JSON.parse(localStorage.samraiWardensAllBackup):{world:freshWorld(),ash:freshAsh()}
  if(!next?.world?.kit||!next?.ash?.ashKit)throw Error('Missing backup')
  const encoded=JSON.stringify(next),backup=JSON.stringify(old)
  // Store both campaigns in one write, leaving the old pair recoverable.
- localStorage.samraiAllBackup=backup
- localStorage.samraiCampaigns=encoded
+ localStorage.samraiWardensAllBackup=backup
+ localStorage.samraiWardens=encoded
  }catch{return say('Save failed. Progress was not reset.')}
- canUndoAll=true;paired=true;ashProfile=next.ash;worldProfile=next.world
+ canUndoAll=true;ashProfile=next.ash;worldProfile=next.world
  selectWorld(next.world)
  roaming=practice=false;match=gate=ash=null;bench.clear();lesson=0;spentAt=-Infinity
  for(let camp of patrols)camp.ready=0
@@ -3122,10 +3120,10 @@ function resetAllPanel(){
 function restartWorld(restore=false){
  if(mode!=='resetWorld')return
  try{
- const data=restore?JSON.parse(localStorage.samraiWorldBackup):freshWorld()
+ const data=restore?JSON.parse(localStorage.samraiWardensWorldBackup):freshWorld()
  if(!data||!Array.isArray(data.drops))throw Error('No save')
- localStorage.samraiWorldBackup=JSON.stringify(S)
- if(paired)writeProfile(data);else localStorage.samraiWorld=JSON.stringify(data)
+ localStorage.samraiWardensWorldBackup=JSON.stringify(S)
+ writeProfile(data)
  canUndoWorld=true;selectWorld(data)
  }catch{return say('Could not save. Your active game is unchanged.')}
  for(let camp of patrols)camp.ready=0
@@ -3144,13 +3142,16 @@ function resetPanel(){
  button(623,432,328,63,'Restart open world',()=>restartWorld(),true)
  if(canUndoWorld)button(448,523,384,52,'Restore previous world',()=>restartWorld(true))
 }
+worldProfile=freshWorld()
+ashProfile=freshAsh()
+selectWorld(worldProfile)
 try{
- if(localStorage.samraiCampaigns){
- let pair=JSON.parse(localStorage.samraiCampaigns)
- paired=true;worldProfile=pair.world;ashProfile=pair.ash;selectWorld(pair.world)
- }else if(localStorage.samraiWorld)selectWorld(JSON.parse(localStorage.samraiWorld))
- canUndoWorld=!!localStorage.samraiWorldBackup
- canUndoAll=!!localStorage.samraiAllBackup
+ if(localStorage.samraiWardens){
+ let pair=JSON.parse(localStorage.samraiWardens)
+ worldProfile=pair.world;ashProfile=pair.ash;selectWorld(pair.world)
+ }
+ canUndoWorld=!!localStorage.samraiWardensWorldBackup
+ canUndoAll=!!localStorage.samraiWardensAllBackup
  if(['#restart-world','#restart-all'].includes(window.location?.hash)){
  go(window.location.hash==='#restart-all'?'resetAll':'resetWorld')
  history.replaceState(null,'',location.pathname+location.search)
