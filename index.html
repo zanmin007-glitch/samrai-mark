@@ -2529,7 +2529,10 @@ function ashClick(){
  a.dest=a.target?null:ashAim()
 }
 function ashFx(o,col,str='',rad=0,end=null){
- ash.fx.push({x:o.x,y:o.y,col,str,rad,end:end&&{x:end.x,y:end.y},life:str?46:16})
+ // Labels float longer than impact rings. Give each its own animation clock.
+ if(str&&rad){ashFx(o,col,'',rad);rad=0}
+ let duration=str?46:16
+ ash.fx.push({x:o.x,y:o.y,col,str,rad,end:end&&{x:end.x,y:end.y},life:duration,duration})
 }
 function ashHit(e,d,source=ash.hero){
  let a=ash
@@ -2658,6 +2661,7 @@ function ashTick(){
  }
 }
 function ashRing(x,y,r,f,w=2,fill=''){
+ if(!(r>0))return
  c.beginPath();c.ellipse(x,y,r,r*.56,0,0,pi*2)
  if(fill){c.fillStyle=fill;c.fill()}
  c.lineWidth=w;c.strokeStyle=f;c.stroke()
@@ -2727,7 +2731,7 @@ function ashDraw(){
  }
  for(let o of a.fx){
  let [x,y]=ashScreen(o);c.globalAlpha=min(1,o.life/14)
- if(o.rad)ashRing(x,y,o.rad*(1-o.life/19),o.col,o.life*.46,o.col+'18')
+ if(o.rad)ashRing(x,y,o.rad*clamp(1-o.life/(o.duration+3),0,1),o.col,o.life*.46,o.col+'18')
  if(o.str)mid(o.str,x,y-105+o.life,20,o.col)
  if(o.end){let [u,v]=ashScreen(o.end);line(x,y-38,u,v-38,4,o.col)}
  c.globalAlpha=1
