@@ -676,6 +676,8 @@ function menus(){
 }
 function closeMenu(){go(mode==='help'?back:mode==='map'?mapFrom:'town')}
 function press(k){
+ if(mode==='title'&&k==='KeyW')return start()
+ if(mode==='ash')return ashKey(k)
  if(mode==='shrine')return shrineKey(k)
  if(k==='KeyI'&&mode==='fight'&&roaming)return openShrine()
  if(k==='KeyU')return musicSwitch()
@@ -728,7 +730,7 @@ function press(k){
  if(k==='Escape'){if(mode==='fight')pause();else if(mode==='pause')go('fight');else if(mode==='town')go('title');else if(['map','skills','help'].includes(mode))closeMenu();else if(mode!=='title')home();return}
  if(k==='KeyH'&&['title','town','pause'].includes(mode))return help()
  if(k==='Enter'){
- if(mode==='title')start();else if(mode==='town'){if(npc<2){let q=questIndex(town);if(q===town*2+npc&&S.tasks[q]!=null&&S[goals[q%5]]-S.tasks[q]>=counts[q%5])quest();else questRoute()}else say('Choose an item with the mouse')}else if(mode==='lose')bossEntry(stage,gate);else if(mode==='win')exitBattle();else if(mode==='pause')go('fight');return}
+ if(mode==='title')ashStart();else if(mode==='town'){if(npc<2){let q=questIndex(town);if(q===town*2+npc&&S.tasks[q]!=null&&S[goals[q%5]]-S.tasks[q]>=counts[q%5])quest();else questRoute()}else say('Choose an item with the mouse')}else if(mode==='lose')bossEntry(stage,gate);else if(mode==='win')exitBattle();else if(mode==='pause')go('fight');return}
  if(mode==='town'){if(k==='KeyM')go('map');if(k==='KeyI')go('skills')}
  if(mode!=='fight')return
  cinema=0
@@ -752,17 +754,17 @@ function press(k){
 }
 window.onkeydown=e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;e.preventDefault();if(!e.repeat){wake();keys[e.code]=1;press(e.code)}}
 window.onkeyup=e=>keys[e.code]=0
-window.onblur=()=>{keys={};if(mode==='fight')pause()}
+window.onblur=()=>{keys={};if(mode==='ash'&&!ash.state)ash.state='Paused';if(mode==='fight')pause()}
 function pointer(e){let b=cv.getBoundingClientRect();mx=(e.clientX-b.left)*1280/b.width;my=(e.clientY-b.top)*720/b.height}
 cv.onpointermove=pointer
-cv.onpointerdown=e=>{if(e.button>0||e.isPrimary===false)return;pointer(e);wake();let a=buttons.find(b=>mx>b.x&&mx<b.x+b.w&&my>b.y&&my<b.y+b.h);if(a){sound(350,510);a.fn()}else if(mode==='fight'){cinema=0;keys.Mouse=1}}
+cv.onpointerdown=e=>{if(e.button>0||e.isPrimary===false)return;pointer(e);wake();let a=buttons.find(b=>mx>b.x&&mx<b.x+b.w&&my>b.y&&my<b.y+b.h);if(a){sound(350,510);a.fn()}else if(mode==='ash')ashClick();else if(mode==='fight'){cinema=0;keys.Mouse=1}}
 window.onpointerup=()=>keys.Mouse=0
 let last=0,dt=0
 function draw(now){
  dt+=min(now-last,80);last=now
- while(dt>=1000/60){dt-=1000/60;t++;if(mode==='grid'&&page===4&&moveStep===null)moveTime+=slow?.5:1;if(mode==='studio')clock+=slow?.5:1;if(timer)timer--;if(mode==='fight')tick()}
+ while(dt>=1000/60){dt-=1000/60;t++;if(mode==='grid'&&page===4&&moveStep===null)moveTime+=slow?.5:1;if(mode==='studio')clock+=slow?.5:1;if(timer)timer--;if(mode==='ash')ashTick();else if(mode==='fight')tick()}
  buttons=[];box(0,0,1280,720,ink)
- if(mode==='shrine')drawShrine();else if(mode==='talk')dialogue();else if(mode==='loot')lootGrid();else if(mode==='lobby')lobby();else if(mode==='result')result();else if(mode==='atlas'||mode==='portals')atlas();else if(mode==='hunts')hunts();else if(mode==='gear')inventory();else if(mode==='grid')grid();else if(mode==='studio')gallery();else if(mode==='title')title();else if(mode==='town')townScreen();else if(mode==='fight')arena();else menus()
+ if(mode==='ash')ashDraw();else if(mode==='shrine')drawShrine();else if(mode==='talk')dialogue();else if(mode==='loot')lootGrid();else if(mode==='lobby')lobby();else if(mode==='result')result();else if(mode==='atlas'||mode==='portals')atlas();else if(mode==='hunts')hunts();else if(mode==='gear')inventory();else if(mode==='grid')grid();else if(mode==='studio')gallery();else if(mode==='title')title();else if(mode==='town')townScreen();else if(mode==='fight')arena();else menus()
  if(mode==="fight"){
  trailHUD();wolfHUD()
  if(!practice&&!match)button(182,roaming?155:315,150,32,'L   Field kit',()=>openPack())
@@ -1661,10 +1663,10 @@ function mainMenu(){
  if(art.naturalWidth)c.drawImage(art,0,0,1280,720)
  let g=c.createLinearGradient(0,0,840,0);g.addColorStop(0,'#060b14e8');g.addColorStop(.6,'#060b148f');g.addColorStop(1,'#060b1400');box(0,0,850,720,g)
  leaves(red)
- txt('T H E    E M B E R    R O A D',62,68,16,gold)
+ txt('A S H F A L L    /    D U N G E O N S',62,68,16,gold)
  c.save();c.translate(62,0);c.transform(1,-.036,-.075,1,13,0)
  ser('SAMRAI',0,183,108,white);ser('MARK',0,306,137,red);c.restore()
- ;[[24,!S.trained?'Training':'Open world','ENTER',start],[6,S.trained?'Team arena':'Arena locked','A',()=>go('lobby')],[15,S.trained?'Tutorial':'How to play','',S.trained?training:help],[25,S.trained?'Town':'Town locked','',()=>home(sector(S.pos))],[11,'Portals','',openPortals],[31,'Boss grid','',()=>go('map')]].forEach(([id,n,k,fn],i)=>{
+ ;[[13,'Play Ashfall','ENTER',ashStart],[6,S.trained?'Team arena':'Arena locked','A',()=>go('lobby')],[24,S.trained?'Open world':'World training','W',start],[25,S.trained?'Town':'Town locked','',()=>home(sector(S.pos))],[11,'Portals','',openPortals],[31,'Boss grid','',()=>go('map')]].forEach(([id,n,k,fn],i)=>{
  let x=53+i%2*295,y=347+floor(i/2)*88,hot=zoneBtn(x,y,282,77,fn)
  frameBox(x,y,282,77,hot?'#394759':i===0?'#c53022':'#101928ed',hot?paper:i===0?red:'#566174')
  icon(id,x+39,y+38,67);txt(n,x+80,y+46,22,white)
@@ -1937,7 +1939,7 @@ S.music??=true
 let mapFrom='title'
 let unlockedSound=false,playing=false
 function syncSong(){
- let on=unlockedSound&&S.music&&!document.hidden&&mode==='fight'
+ let on=unlockedSound&&S.music&&!document.hidden&&(mode==='fight'||mode==='ash')
  if(on)song.volume=(practice||roaming)?.21:.48; if(on===playing)return
  playing=on
  if(on){song.play().catch(()=>{playing=false;unlockedSound=false})}
@@ -2487,6 +2489,274 @@ function drawShrine(){
  poly(on?'#0c4875':ink,u,v-a*.68,u+a*.68,v,u,v+a*.68,u-a*.68,v)
  if(on)dot(u,v,7,white)
  if(s.hint===i){dot(u,v,21,gold);mid('!',u,v+8,26,ink)}
+ }
+}
+
+
+;
+
+// Ashfall uses ground-plane distances. Project only for drawing and picking.
+let ash
+S.depth??=1
+S.ashRune??=0
+const ashNames=['Mark','Zan the Great','Aya'],ashIds=[0,1,6],ashD=(a,b)=>hypot(a.x-b.x,a.y-b.y)
+const ashSkills=[['Blade storm','Warwolf','Spirit foxes'],['Shuriken','Earthsplitter','Renewal'],['Gun / sword','Blood shield','Star burst']]
+const ashCost=[35,20,0],ashTimes=[210,140,300]
+function ashStart(){
+ roaming=false;practice=false;match=null;go('ash')
+ let depth=S.depth,r=(depth-1)%10,list=pathBoss.filter(b=>district(b.id)===r).sort((a,b)=>bossLevel(a.id)-bossLevel(b.id))
+ let n=list[min(list.length-1,floor((depth-1)/10))].id
+ let a=ash={depth,r,n,hero:0,x:0,y:0,face:1,energy:100,hp:1,cd:[0,0,0],pots:3,attack:0,roll:0,inv:0,shield:0,gun:false,foes:[],fx:[],zones:[],time:0,state:'',seals:[],prizes:[],pet:0,petCD:0}
+ a.hp=a.cap=hpMax(false)+protection(false)+50
+ if(S.ashRune===2)a.shield=Math.ceil(a.cap*.45)
+ a.color=biomes[r][7]
+ for(let i=0;i<3;i++){
+ let angle=i*2*pi/3-.38+Math.random()*.54
+ let s={x:cos(angle)*625,y:sin(angle)*625,id:i};a.seals.push(s)
+ for(let j=0;j<5+r%3;j++){
+ let u=j*2.4,hp=(45+rank()*5+depth*4)*(j===0?2:1)
+ a.foes.push({x:s.x+cos(u)*152,y:s.y+sin(u)*152,seal:i,id:j===0?5:4,hp,max:hp,elite:j===0,cd:45+j*6,face:1})
+ }
+ }
+ sound(410,1080,.4)
+}
+function ashScreen(o){return [640+o.x-ash.x,334+(o.y-ash.y)*.56]}
+function ashAim(){return {x:ash.x+mx-640,y:ash.y+(my-334)/.56}}
+function ashNear(o=ash){return ash.foes.filter(e=>e.hp>0).sort((a,b)=>ashD(a,o)-ashD(b,o))[0]}
+function ashClick(){
+ let a=ash;if(a.state)return
+ a.target=a.foes.filter(e=>{let [x,y]=ashScreen(e);return hypot(mx-x,my-y+(e.b?55:32))<(e.b?84:54)}).sort((u,v)=>ashD(u,ashAim())-ashD(v,ashAim()))[0]
+ a.dest=a.target?null:ashAim()
+}
+function ashFx(o,col,str='',rad=0,end=null){
+ ash.fx.push({x:o.x,y:o.y,col,str,rad,end:end&&{x:end.x,y:end.y},life:str?46:16})
+}
+function ashHit(e,d){
+ let a=ash
+ if(e.hp<=0)return
+ let crit=Math.random()<.15
+ d=Math.ceil(d*(S.ashRune===1?1.25:1)*(crit?1.8:1)*(1+(bonus(0)+(e.b?bonus(5):0))/100))
+ e.hp-=d;e.flash=6;ashFx(e,crit?gold:white,d+(crit?'!':''))
+ if(a.hero===1)a.hp=min(a.cap,a.hp+Math.ceil(d*.09))
+ if(e.hp<=0){ashFx(e,red,'',85);if(a.target===e)a.target=null}
+}
+function ashAttack(e){
+ let a=ash,range=a.hero===2||a.gun&&a.hero===0?475:117
+ if(!e||ashD(a,e)>range||a.attack)return
+ a.face=sign(e.x-a.x)||1;a.attack=range>120?14:19;a.energy=min(100,a.energy+7)
+ let dmg=25+rank()*4+(a.hero===0?(a.gun?max(0,S.level[S.gun])*4:max(0,S.kit[0])*6):5)
+ if(range>120){ashFx(a,a.hero===2?ice:gold,'',0,e);ashHit(e,dmg*.76);sound(480,70,.1)}
+ else{ashFx(a,a.hero?gold:ice,'',130);for(let f of ash.foes)if(ashD(a,f)<135)ashHit(f,dmg);sound(640,70,.1)}
+}
+function ashKey(k){
+ let a=ash
+ if(k==='Escape'){if(a.state&&a.state!=='Paused')return go('title');a.state=a.state?'':'Paused';return}
+ if(a.state){if(k==='Enter'){if(a.state==='Paused')a.state='';else ashStart()}return}
+ if(k==='KeyL')return openPack()
+ if(k==='KeyY')return openLoot()
+ if(k==='Tab'){a.hero=(a.hero+1)%3;ashFx(a,ice,'',100);return}
+ if(k==='KeyF'&&a.pots&&a.hp<a.cap){a.hp=min(a.cap,a.hp+a.cap*.48);a.pots--;ashFx(a,'#80ef98','Heal');sound(410,1080);return}
+ if(k==='Space'&&!a.roll){
+ let u=Math.atan2((my-334)/.56,mx-640)
+ if(keys.KeyA||keys.KeyD||keys.KeyW||keys.KeyS)u=Math.atan2((keys.KeyS||0)-(keys.KeyW||0),(keys.KeyD||0)-(keys.KeyA||0))
+ a.dest=a.target=null;a.roll=Math.round(65*(1-bonus(7)/100));a.inv=23;ashFx(a,ice,'',70);a.x+=cos(u)*194;a.y+=sin(u)*194;ashBound(a);return
+ }
+ let i=['Digit1','Digit2','KeyQ'].indexOf(k)
+ if(i<0||a.cd[i])return
+ if(a.energy<ashCost[i])return say('Recover energy with basic attacks')
+ a.energy-=ashCost[i];a.cd[i]=Math.ceil(ashTimes[i]*(S.ashRune===3?.65:1))
+ let h=a.hero,d=62+rank()*7,e=ashNear(),blast=(o,r,p,f)=>{ashFx(o,f,'',r);for(let b of a.foes)if(ashD(o,b)<r)ashHit(b,d*p)}
+ sound(150,50,.17)
+ if(i===0){
+ if(h===0)blast(a,265,1.7,ice)
+ if(h===1){if(e&&ashD(a,e)<540){a.x=e.x-38;a.y=e.y;a.inv=25}blast(a,213,2,gold)}
+ if(h===2)a.pet=480
+ }else if(i===1){
+ if(h===0){for(let b of a.foes)if(ashD(a,b)<450){ashHit(b,d*.85);ashFx(a,ice,'',0,b)}}
+ if(h===1){blast(a,285,1.3,'#ff693b');for(let b of a.foes)if(ashD(a,b)<285)b.stun=80}
+ if(h===2)a.hp=min(a.cap,a.hp+a.cap*.24),ashFx(a,'#65ffb0','Renewal',125)
+ }else if(!h){a.gun=!a.gun;a.cd[i]=18}
+ else if(h===1)a.shield=min(a.cap*.55,a.cap-a.hp+25)
+ else blast(e&&ashD(a,e)<500?e:a,255,1.5,'#cb8aff')
+}
+function ashBound(a){let d=hypot(a.x,a.y);if(d>1080){a.x*=1080/d;a.y*=1080/d}}
+function ashWalk(o,p,v){
+ let d=ashD(o,p);o.moving=d>v
+ if(!o.moving)return
+ o.face=sign(p.x-o.x)||o.face;o.x+=(p.x-o.x)*v/d;o.y+=(p.y-o.y)*v/d;ashBound(o)
+}
+function ashTick(){
+ let a=ash;if(a.state)return
+ a.time++;a.energy=min(100,a.energy+.12)
+ for(let k of ['inv','attack','roll','pet','petCD'])if(a[k])a[k]--
+ a.cd=a.cd.map(n=>max(n-1,0));a.fx=a.fx.filter(o=>--o.life>0)
+ let dx=(keys.KeyD||0)-(keys.KeyA||0),dy=(keys.KeyS||0)-(keys.KeyW||0)
+ a.moving=false
+ if(dx||dy){a.dest=a.target=null;ashWalk(a,{x:a.x+dx*10,y:a.y+dy*10},5.7)}
+ else if(a.dest){ashWalk(a,a.dest,5.7);if(!a.moving||hypot(a.x,a.y)>1079)a.dest=null}
+ let e=a.target||(keys.KeyJ?ashNear():null)
+ if(e){if(!dx&&!dy&&ashD(a,e)>(a.hero===2||a.hero===0&&a.gun?450:98))ashWalk(a,e,5.7);ashAttack(e)}
+ if(a.pet&&!a.petCD){let b=ashNear();if(b&&ashD(a,b)<510){a.petCD=25;ashHit(b,(32+rank()*4)*(1+bonus(6)/100));ashFx(a,'#ff924c','',0,b)}}
+ for(let b of a.foes){
+ if(b.hp<=0)continue
+ if(b.flash)b.flash--
+ b.moving=false
+ if(b.stun){b.stun--;continue}
+ let dist=ashD(a,b)
+ if(!b.b&&dist>390&&!b.woke&&b.hp===b.max)continue
+ b.woke=true
+ if(dist>72)ashWalk(b,a,b.b?2.4:b.elite?1.88:1.53)
+ for(let z of a.foes)if(z!==b&&ashD(b,z)<52){b.x+=(b.x-z.x)*.05;b.y+=(b.y-z.y)*.05}
+ ashBound(b)
+ if(--b.cd<=0&&(dist<108||b.b||b.elite&&dist<330)){
+ let fury=b.b&&b.hp<b.max/2
+ b.cd=b.b?(fury?68:99):b.elite?106:81;b.swing=16
+ let r=b.b?136:b.elite?92:62
+ for(let j=0;j<(fury?5:b.b?3:1);j++){
+ let u=a.time*.03+j*pi/2
+ a.zones.push({x:a.x+(j?cos(u)*212:0),y:a.y+(j?sin(u)*212:0),r,life:b.b?51:34,d:(b.b?27:b.elite?14:7)+a.depth+rank()})
+ }
+ }
+ if(b.swing)b.swing--
+ }
+ a.zones=a.zones.filter(z=>{
+ if(--z.life)return true
+ ashFx(z,red,'',z.r)
+ if(!a.inv&&ashD(z,a)<z.r){
+ let d=Math.ceil(z.d*(1-bonus(1)/100)*(a.hero===1?.7:1))
+ a.hp-=max(0,d-a.shield);a.shield=max(0,a.shield-d);a.inv=22;ashFx(a,red,'−'+d);sound(99,30,.2)
+ }
+ return false
+ })
+ if(a.hp<=0){a.state='Fallen';return}
+ a.foes=a.foes.filter(b=>b.hp>0)
+ for(let s of a.seals)if(!s.done&&!a.foes.some(b=>b.seal===s.id)){s.done=true;ashFx(s,gold,'Seal broken');sound(410,1080)}
+ if(!a.foes.length){
+ if(!a.boss){
+ let hp=650+rank()*108+a.depth*92
+ a.boss={x:0,y:0,b:true,id:bossArt(a.n),hp,max:hp,cd:80,face:1}
+ a.foes.push(a.boss);a.zones=[];say(foes[a.n]+' has awakened at the center')
+ }else{
+ a.state='Depth cleared';S.depth++;S.xp+=100;S.bossWins++
+ a.reward=credit(85+a.depth*10+(S.worn[3]<0?0:10*(S.worn[3]%6+1)));a.prizes=[rollLoot(),rollLoot(true)];save();sound(410,1080)
+ }
+ }
+}
+function ashRing(x,y,r,f,w=2,fill=''){
+ c.beginPath();c.ellipse(x,y,r,r*.56,0,0,pi*2)
+ if(fill){c.fillStyle=fill;c.fill()}
+ c.lineWidth=w;c.strokeStyle=f;c.stroke()
+}
+function ashGlow(x,y,r,f){
+ let g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,f);g.addColorStop(1,f.slice(0,7)+'00');box(x-r,y-r,r*2,r*2,g)
+}
+function ashFloor(a){
+ let [cx,cy]=ashScreen({x:0,y:0})
+ box(0,0,1280,720,'#070713')
+ ashGlow(cx,cy,1280,a.color+'39')
+ c.save();c.translate(cx,cy)
+ for(let i=-14;i<=14;i++)for(let j=-14;j<=14;j++){
+ let x=(i-j)*66,y=(i+j)*37
+ if(x+cx< -75||x+cx>1360||y+cy< -50||y+cy>770||hypot(x,y/.56)>1150)continue
+ let seed=abs(i*739+j*181+i*j*17),f=['#252738','#292c3a','#242633','#202331','#30303e'][seed%5]
+ poly('#0c101a',x-66,y,x,y-37,x+66,y,x,y+37)
+ poly(f,x-64,y,x,y-36,x+64,y,x,y+35)
+ line(x-61,y,x,y-34,1,'#484451')
+ if(seed%4===0)poly('#191926',x-64,y,x-24,y+3,x-13,y+14,x+21,y+22,x-15,y+15,x-25,y+6)
+ for(let k=0;k<6;k++)box(x+sin(seed+k*67)*32,y+cos(seed*k)*13,2+seed%6,2,'#11122266')
+ }
+ for(let r of [1098,1086,1050,244,230,182,83])ashRing(0,0,r,'#aa845d88',3)
+ for(let i=0;i<32;i++){
+ let u=i*pi/16
+ line(cos(u)*230,sin(u)*129,cos(u)*244,sin(u)*137,4,gold)
+ if(i%4===0)line(cos(u)*182,sin(u)*102,cos(u+pi*.75)*182,sin(u+pi*.75)*102,3,'#b28a5788')
+ let x=cos(u)*1130,y=sin(u)*633
+ if(x+cx< -80||x+cx>1360||y+cy< -50||y+cy>865)continue
+ for(let j=0;j<6;j++){
+ let w=j===0||j===5?32:24,h=y-j*18
+ box(x-w,h-18,w*2,18,'#131521');box(x-w,h-18,w,16,'#383444');box(x-w,h-18,w*2,2,'#685453')
+ }
+ if(i%2===0){ashGlow(x,y-117,92,'#ff601795');for(let k=0;k<5;k++)dot(x+sin(t*.13+k)*5,y-111-k*6,13-k*2,k<2?red:gold)}
+ }
+ c.restore()
+ for(let s of a.seals){
+ let [x,y]=ashScreen(s),f=s.done?ice:a.color
+ ashGlow(x,y,197,f+'44')
+ for(let r of [151,145,108])ashRing(x,y,r,f+'ad',2)
+ for(let j=0;j<8;j++){let u=j*pi/4+t*.005;dot(x+cos(u)*127,y+sin(u)*71,3,f)}
+ if(!s.done){ashGlow(x,y-43,60,f+'aa');poly(f,x-14,y-43,x,y-82,x+14,y-43,x,y-13);poly('#fff2cb',x-14,y-43,x,y-82,x,y-13)}
+ }
+}
+function ashDraw(){
+ let a=ash
+ ashFloor(a)
+ if(a.dest){let [x,y]=ashScreen(a.dest);ashRing(x,y,19,ice)}
+ for(let z of a.zones){let [x,y]=ashScreen(z);ashRing(x,y,z.r,'#ff604a',2,'#f0312655');ashRing(x,y,z.r*(1-z.life/52),gold)}
+ for(let b of [...a.foes,a].sort((o,p)=>o.y-p.y)){
+ let [x,y]=ashScreen(b),me=b===a,h=me?94:b.b?145:b.elite?90:68
+ if(x< -100||x>1380||y<0||y>880)continue
+ ashRing(x,y,h*.36,me?ice:a.target===b?gold:'#141423',2,'#050510aa')
+ if(me&&a.inv)ashGlow(x,y-33,80,'#7bffff77')
+ let pose=(me?a.attack:b.swing)?(me?a.attack:b.swing)>9?5:6:b.moving?runPose(t):0
+ if(b.b)bossSprite(a.n,pose,x,y,h,b.face,!!b.flash)
+ else sprite(me?ashIds[a.hero]:b.id,pose,x,y,h,b.face,!!b.flash)
+ if(!me){box(x-25,y-h-11,50,6,ink);box(x-24,y-h-10,48*b.hp/b.max,4,b.elite?gold:red)}
+ else if(a.shield)ashRing(x,y-40,66,ice,3,'#6acaff22')
+ }
+ if(a.pet)for(let d of [-1,1]){
+ let x=640+d*71,y=319+sin(t*.1)*6
+ ashGlow(x,y,53,'#ff642aaa');poly(gold,x-22,y-22,x,y-9,x+22,y-22,x+15,y+6,x,y+16,x-15,y+6);dot(x-7,y,3,ink);dot(x+7,y,3,ink)
+ }
+ for(let o of a.fx){
+ let [x,y]=ashScreen(o);c.globalAlpha=min(1,o.life/14)
+ if(o.rad)ashRing(x,y,o.rad*(1-o.life/19),o.col,o.life*.46,o.col+'18')
+ if(o.str)mid(o.str,x,y-105+o.life,20,o.col)
+ if(o.end){let [u,v]=ashScreen(o.end);line(x,y-38,u,v-38,4,o.col)}
+ c.globalAlpha=1
+ }
+ let g=c.createRadialGradient(640,335,225,640,335,730);g.addColorStop(0,'#07061100');g.addColorStop(1,'#04020cce');box(0,0,1280,720,g)
+ frameBox(20,18,300,103,'#0d0c16ef','#927553')
+ txt('ASHFALL     /     DEPTH '+num(a.depth),39,45,15,gold)
+ ser(towns[a.r],39,78,29)
+ txt(a.boss?'Slay the guardian':'Break seals   '+a.seals.filter(s=>s.done).length+' / 3    •    '+a.foes.length+' enemies',39,105,16,ice)
+ if(a.boss){
+ mid(foes[a.n],640,45,24,gold);meter(415,59,450,12,a.boss.hp/a.boss.max,red)
+ }else{mid('Click to move or attack    •    WASD to move    •    Hold J to fight',640,43,16,white);mid('Hunt the red dots. Dodge red circles with Space.',640,68,16,gold)}
+ dot(1168,109,91,'#060914da');dot(1168,109,86,'#242330');dot(1168,109,84,'#0d121e')
+ for(let b of [...a.seals,...a.foes,a])dot(1168+b.x*.071,109+b.y*.071,b===a?6:b.b?8:b.hp?3.5:6,b===a?ice:b.hp?red:b.done?'#456876':gold)
+ if(S.ashRune)txt([null,'Fury   +25% damage','Ward   45% shield','Haste   −35% cooldowns'][S.ashRune],32,251,16,gold)
+ button(22,134,141,37,'Gear   L',()=>ashKey('KeyL'));button(22,178,141,37,'Menu   Esc',()=>ashKey('Escape'))
+ frameBox(202,600,876,108,'#0c0b15fa','#ac8556')
+ for(let j of [0,1]){
+ let x=j?1048:232,y=649,f=j?'#248dec':'#d62b37',v=j?a.energy:a.hp,cap=j?100:a.cap
+ dot(x,y,63,'#ba915b');dot(x,y,60,'#120e19')
+ c.save();c.beginPath();c.arc(x,y,53,0,7);c.clip();box(x-55,y+53-106*v/cap,110,108,f);ashGlow(x-16,y-29,60,'#fff9ee69');c.restore()
+ mid(j?'ENERGY':'LIFE',x,y-5,13,white);mid(Math.ceil(v)+' / '+cap,x,y+17,16,white)
+ }
+ let h=a.hero
+ let row=[['Tab',ashNames[h],16+h,0],['J',h===0?a.gun?'Shoot':'Slash':h===1?'Claws':'Bolt',h===0?+a.gun:h===1?6:13,a.attack],...ashSkills.map((n,i)=>[['1','2','Q'][i],n[h],[[13,6,23],[7,10,12],[1,11,28]][i][h],a.cd[i]]),['Space','Dodge',8,a.roll],['F','Heal ×'+a.pots,29,0]]
+ row.forEach(([key,name,id,cd],i)=>{
+ let x=302+97*i,hot=zoneBtn(x,609,94,87,()=>key==='J'?ashAttack(ashNear()):ashKey(key==='1'||key==='2'?'Digit'+key:key.length===1?'Key'+key:key))
+ box(x,609,94,87,hot?'#443640':'#1b1925');icon(id,x+47,641,51)
+ txt(key,x+4,624,13,gold);mid(name,x+47,686,min(14,145/name.length),white)
+ if(cd>20){box(x,609,94,57,'#090c1abe');mid(Math.ceil(cd/60)+'s',x+47,647,23,gold)}
+ })
+ txt('Lv '+rank(),32,651,22,gold);txt(S.coin+' gold',32,677,17,white)
+ button(1120,630,140,46,'Music   '+(S.music?'On':'Off'),musicSwitch)
+ if(a.state){
+ buttons=[];box(0,0,1280,720,'#040611b8');frameBox(344,148,592,480,'#10101bf7',gold)
+ ser(a.state,640,227,44,gold,'center')
+ if(a.prizes.length){
+ mid('+100 XP     •     +'+a.reward+' gold     •     Depth '+S.depth+' unlocked',640,274,18)
+ a.prizes.forEach((id,i)=>{let x=510+260*i;if(id>=0)gem(id,x,335,86);mid(id<0?'Bonus gold':itemName(id),x,405,19,id<0?gold:hues[id%6])})
+ mid('Choose one blessing for the next depth',640,441,16,ice)
+ ;['+25% damage','45% shield','−35% cooldowns'].forEach((v,i)=>button(372+i*181,457,174,49,v,()=>{S.ashRune=i+1;save()},S.ashRune===i+1))
+ }else{
+ mid('Mark switches weapons. Zan steals life. Aya heals.',640,296,18)
+ mid('1 costs 35 energy    •    2 costs 20    •    Q is free',640,336,18,ice)
+ mid('Basic attacks regenerate energy. Y opens relics.',640,375,17)
+ }
+ button(399,542,210,61,'Title screen',()=>go('title'));button(626,542,252,61,a.state==='Paused'?'Resume':a.prizes.length?'Descend':'Retry',()=>ashKey('Enter'),true)
  }
 }
 
