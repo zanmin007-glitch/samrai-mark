@@ -253,7 +253,6 @@ function sound(a,b,d=.1,type='triangle'){
  const boom=(v,l)=>{layer(165,37,l,v,'triangle');air(880,85,l,v*1.8);air(4400,380,.1,v*.66)}
  if(a===640){air(6700,330,.2,.35,0,.036);layer(1880,750,.16,.048,'sine',.027);air(1500,200,.13,.24,.04)}
  else if(a===321){boom(.14,.13);layer(2470,2150,.117,.055);layer(3900,3710,.07,.029)}
- else if(a===191){layer(176,46,.08,.15,'triangle');air(4800,520,.057,.24);layer(1370,590,.025,.044,'square',.019)}
  else if(a===190){boom(.23,.154);air(5800,1200,.075,.36);air(2200,600,.11,.12,.042)}
  else if(a===1050){layer(1850,172,.126,.1,'triangle');layer(900,123,.19,.054,'sine',.024)}
  else if(a===90||a===155||a===99||b===25){boom(.42,d>.3?.68:.38);air(2900,125,.52,.46,.048);for(let k=0;k<5;k++)air(1600+k*410,380,.08,.21,.07+k*.056)}
@@ -279,7 +278,7 @@ const places=['Crossing','Temple','Ramparts','Summit','Citadel']
 const folks='Rin Ken Aya Jun Sora Mio Tao Rei Nao Kira Ren Aki Yui Riku Hana Kaito Iro Gen Emi Kai Yuna Haru Sumi Jin Yu Nori Mei Taro Kaede Sho Ume Daichi Nami Haku Ao Yuri Sol Reiha Yori Eiko'.split(' ')
 const skills=['Air jump','Quick dash','Soul leech','Piercing rounds','Iron skin','Long blade','Rapid fire','Phoenix']
 const effects=['Jump again in the air','Dash recovers faster','Boss hits heal 8 HP every 3s','Bullets pierce foes','Take 30% less damage','Increase sword reach','Shoot 25% faster','Revive once per arena']
-const guns=['Gatling gun','Laser','RPG'],swords=['Reed','Gale','Lotus','Tiger','Moon','Tempest','Dawn','Dragon','Starfall']
+const guns=['Pulse laser','Rapid laser','RPG'],swords=['Reed','Gale','Lotus','Tiger','Moon','Tempest','Dawn','Dragon','Starfall']
 let S={won:0,coin:90,blade:0,level:[0,-1,-1],gun:0,shoot:false,tasks:{},kills:0,cuts:0,zips:0,dashes:0,shots:0}
 // Keep the Wardens release separate from every earlier save and backup.
 let saveSlot='world',worldProfile=null,ashProfile=null
@@ -300,8 +299,8 @@ function home(i=current().r){
  i=clamp(i,0,9);roaming=false;gate=null;if(practice)Object.assign(S,loan);practice=false;town=i;npc=questIndex(i)%2||0;go('town');save()}
 function start(){if(!S.trained)return training();wander()}
 function help(){back=mode;go('help')}
-function swap(){if(summoner||tank)return say("Only Mark switches weapons. Tab to switch heroes.") ;if(S.kit[1]<0)return say('Equip a gun in town first.');advance(4);p.lastRound=undefined;S.shoot=!S.shoot;sound(300,900)}
-function cycle(){if(summoner||tank)return say("Only Mark carries guns.") ;if(S.kit[1]<0)return say("No gun equipped");do{S.gun=(S.gun+1)%3}while(S.level[S.gun]<0);S.kit[1]=S.gun;p.lastRound=undefined;S.shoot=true;sound(240,600)}
+function swap(){if(summoner||tank)return say("Only Mark switches weapons. Tab to switch heroes.") ;if(S.kit[1]<0)return say('Equip a gun in town first.');advance(4);S.shoot=!S.shoot;sound(300,900)}
+function cycle(){if(summoner||tank)return say("Only Mark carries guns.") ;if(S.kit[1]<0)return say("No gun equipped");do{S.gun=(S.gun+1)%3}while(S.level[S.gun]<0);S.kit[1]=S.gun;S.shoot=true;sound(240,600)}
 if(S.bossWins==null){
  S.bossWins=0
  for(let i=0;i<16;i+=5)if(typeof S.tasks[i]==='number')S.tasks[i]=S.kills-S.tasks[i]>=3?-1:0
@@ -359,7 +358,7 @@ const superExpert=value=>Math.round(value*1.9)
 function spawn(x){enemies.push({x,y:620,hp:superExpert(64+(rank()-1)*3),face:-1,b:false,cd:quickAttack(120+enemies.length*13),charge:0,move:0})}
 function burst(x,y,f,n=12){for(let i=0;i<n;i++){let a=Math.random()*7,v=Math.random()*9;sparks.push({x,y,dx:cos(a)*v,dy:sin(a)*v,l:10+Math.random()*16,f})}}
 function switchHero(){
- p.lastRound=undefined;let j=heroIndex();health[j]=p.hp;j=(j+1)%(practice?2:3);tank=j===1;summoner=j===2;p.hp=health[j];veil=0;p.cd=p.dash=p.lock=0;p.vx=0;crouch=p.slide=p.swing=0
+ let j=heroIndex();health[j]=p.hp;j=(j+1)%(practice?2:3);tank=j===1;summoner=j===2;p.hp=health[j];veil=0;p.cd=p.dash=p.lock=0;p.vx=0;crouch=p.slide=p.swing=0
  burst(p.x,p.y-40,tank?gold:ice,30);sound(120,710)
 }
 function fortress(){
@@ -447,11 +446,23 @@ function attack(){if(p.leap||p.roll||p.hook)return;if(summoner)return bolt(p.x,p
  for(let a of enemies)if(dist(a)<(has(5)?176:129)+(a.b?26:0))hit(a,S.kit[0]<0?14:28+7*S.kit[0],'cuts')
  }else{
  let i=S.gun,l=S.level[i],a=Math.atan2(e.y-(e.b?65:25)-p.y+(p.slide?16:36),e.x-p.x),v=[22,38,13][i]
- p.aim=a
- let delay=i===0?gatlingShot(p,frame,6):[0,4,39][i]
- p.cd=p.shotDelay=has(6)?(i?Math.ceil(delay*.75):max(2,Math.round(delay*.75))):delay
+ p.aim=a;p.cd=Math.ceil([6,4,39][i]*(has(6)?.75:1))
+ if(i===0){
+ const x=p.x,y=p.y-(p.slide?25:50),dx=e.x-x,dy=e.y-(e.b?65:31)-y
+ p.aim=Math.atan2(dy,dx)
+ const ux=cos(p.aim),uy=sin(p.aim)
+ const primary=hypot(dx,dy);let length=primary
+ for(let foe of enemies){
+  let fx=foe.x-x,fy=foe.y-(foe.b?65:31)-y,along=fx*ux+fy*uy
+  if(foe!==e&&(!has(3)||along<=primary||along>2464||abs(fx*uy-fy*ux)>(foe.b?45:25)))continue
+  hit(foe,baseShot(0,l),'shots',false)
+  length=max(length,along)
+ }
+ p.beam={x,y,u:x+ux*length,v:y+uy*length,at:frame}
+ sound(1050,45,.1);return
+ }
  bullets.push({x:p.x,y:p.y-(p.slide?16:36),zan:tank,dx:cos(a)*v,dy:sin(a)*v,d:baseShot(i,l),i,l:112,seen:new Set()})
- if(i) sound([190,1050,90][i],45,.1,'square')
+ sound([190,1050,90][i],45,.1,'square')
  }
 }
 function orb(e,a,v){bullets.push({x:e.x,y:e.y-(e.b?64:31),dx:v*cos(a),dy:v*sin(a),bad:true,d:e.guardType?18+floor(rank()/6):e.b?(stage>=52?34:stage>=42?27:18):11,l:270})}
@@ -651,8 +662,8 @@ function mark(){
  if(p.roll||p.dash||p.swing>9){c.save();c.globalAlpha*=.26;sprite(+tank,k,p.x-p.face*34,p.y,h,p.face);c.restore()}
  sprite(+tank,k,p.x,p.y-(k===0?1.5*sin(frame*.085):0),h,p.face,p.inv>50)
  if(tank){if(p.swing>6)streak(p.x+p.face*86,p.y-59,p.face,.51,gold,(12-p.swing)/7)}else if(S.shoot){
- c.save();c.translate(p.x,p.y-(p.slide?25:h*.48));c.rotate(S.gun===0&&frame-(p.lastRound??-99)>16?(p.face<0?pi:0):p.aim)
- if(S.gun===0)drawGatling(p,frame)
+ c.save();c.translate(p.x,p.y-(p.slide?25:h*.48));c.rotate(S.gun===0&&frame-(p.beam?.at??-50)>10?(p.face<0?pi:0):p.aim)
+ if(S.gun===0){c.scale(1,cos(p.aim)<0?-1:1);laserRifle(frame-(p.beam?.at??-50)<3)}
  else{
  box(10,-6,51,12,ink);box(12,-5,47,4,S.gun===1?ice:gold)
  if(p.cd>[3,1,26][S.gun])poly(gold,60,-9,96,0,60,8)}
@@ -688,6 +699,7 @@ function arena(){
  if(quake){for(let i=0;i<12;i++){
  let x=origin+side*i*44,y=620-(36+abs(sin(i*33))*110)*sin(pi*quake/33)
  poly(gold,x-25,622,x+side*19,y,x+24,622);poly('#483338',x-18,623,x+side*18,y+12,x+21,623);line(x,y+20,x+11,620,3,red)}}
+ if(p.beam){let b=p.beam;pulseBeam(b.x,b.y,b.u,b.v,frame-b.at)}
  enemies.forEach(demon);drawTeam();c.globalAlpha=veil?.3:1;mark();c.globalAlpha=1;wolfFX()
  for(let b of bullets){if(b.star){if(!b.wait){c.save();c.translate(b.x,b.y);c.rotate(t*.5);poly(ice,0,-15,4,-3,15,0,3,4,0,15,-4,3,-15,0,-3,-4);dot(0,0,3,ink);c.restore()}continue}if(b.magic){dot(b.x,b.y,12,"#ff9afa66");dot(b.x,b.y,7,"#f292ff");dot(b.x,b.y,4,white)}else if(b.bad){dot(b.x,b.y,12,b.ward?'#bb5aff':stage>=40?accent[bossArt(stage)]:red);dot(b.x,b.y,6,paper)}else line(b.x,b.y,b.x-b.dx*(b.i===1?2:1),b.y-b.dy*(b.i===1?2:1),[4,5,11][b.i],[gold,ice,red][b.i])}
  for(let s of sparks)line(s.x,s.y,s.x-s.dx,s.y-s.dy,3,s.f)
@@ -862,7 +874,7 @@ function leaveDojo(){
 }
 function guide(){
  box(0,0,1280,132,ink);txt('HOOK DOJO',38,43,22,gold);txt('Step '+min(lesson+1,7)+' / 7',38,83,18,paper)
- txt(steps[lesson],225,56,22);txt(['Move away from the start.','Jump toward a ledge.','Face a nearby platform to target its hook.','Space releases the hook early.','Mark switches between sword and Gatling gun.','Hold J to spin up the barrels.','Switch heroes to finish.',''][lesson],225,95,16,ice)
+ txt(steps[lesson],225,56,22);txt(['Move away from the start.','Jump toward a ledge.','Face a nearby platform to target its hook.','Space releases the hook early.','Mark switches to his pulse laser.','Keep firing until a shot connects.','Switch heroes to finish.',''][lesson],225,95,16,ice)
  if(lesson<7){frameBox(1040,35,182,60,panels[1],ice);mid(['A  /  D','SPACE','E','SHIFT','Q','J','TAB'][lesson],1131,73,25,ice)}else button(1035,38,209,52,'WORLD   /   ENTER',leaveDojo,true)
 }
 function label(j,id){
@@ -1754,12 +1766,11 @@ function wolfHUD(){
 ;
 
 const panels=['#101928','#192639','#233550'],white='#f6f6f2',muted='#a7b9ce'
-const items=['Katana','Gatling gun','Laser','Rocket launcher','Steel plates','Heavy plates','Gauntlet','Shuriken','Dash','Cloak','Ground slam','Barrier','Heal','Shockwave','Coins','Hook','Scout','Hunter','Smith','Gunsmith','Scout','Hunter','Smith','Gunsmith','Town','Gate','Shrine','Escort cart','Sun shard','Health pack','Cover','Treasure']
+const items=['Katana','Pulse laser','Rapid laser','Rocket launcher','Steel plates','Heavy plates','Gauntlet','Shuriken','Dash','Cloak','Ground slam','Barrier','Heal','Shockwave','Coins','Hook','Scout','Hunter','Smith','Gunsmith','Scout','Hunter','Smith','Gunsmith','Town','Gate','Shrine','Escort cart','Sun shard','Health pack','Cover','Treasure']
 const icons=['gear','objects'].map(n=>{let pic=new Image();pic.src=embedded[n];return pic})
 function icon(id,x,y,size){
  if(id===1){
-  c.save();c.translate(x,y);c.rotate(-.53);c.scale(size/85,size/85);c.translate(-32,-4)
-  gatlingModel(.3,false,4);c.restore();return
+ c.save();c.translate(x,y);c.rotate(-.48);c.scale(size/76,size/76);c.translate(-27,0);laserRifle();c.restore();return
  }
  let im=icons[floor(id/16)];if(!im?.naturalWidth)return
  let a=im.naturalWidth/4,b=im.naturalHeight/4
@@ -1800,7 +1811,7 @@ function heroHUD(){
 function tray(){
  box(0,634,1280,86,'#090f1d')
  let weapon=tank?6:S.shoot?1+S.gun:S.kit[0]<0?6:0
- let skillsNow=[[weapon,'J',tank?'Claws':S.shoot?S.gun===0?'Gatling':'Fire':S.kit[0]<0?'Punch':'Slash',p.cd,tank?22:S.shoot?(p.shotDelay||6):13],[8,'Shift',tank?'Charge':'Dash',p.rest,Math.round((has(1)?32:48)*(1-bonus(2)/100))],[15,'E','Hook',0,1],...(tank?[[13,'K','Wave',waveCD,270],[10,'G','Slam',slam,105],[11,'B','Shield',0,1]]:[[7,'K','Stars',stars,65],[9,'V','Cloak',fadeCD,840],[S.shoot?(S.kit[0]<0?6:0):S.kit[1]<0?1:1+S.gun,'Q','Switch',0,1]])]
+ let skillsNow=[[weapon,'J',tank?'Claws':S.shoot?S.gun===0?'Pulse':'Fire':S.kit[0]<0?'Punch':'Slash',p.cd,tank?22:S.shoot?Math.ceil([6,4,39][S.gun]*(has(6)?.75:1)):13],[8,'Shift',tank?'Charge':'Dash',p.rest,Math.round((has(1)?32:48)*(1-bonus(2)/100))],[15,'E','Hook',0,1],...(tank?[[13,'K','Wave',waveCD,270],[10,'G','Slam',slam,105],[11,'B','Shield',0,1]]:[[7,'K','Stars',stars,65],[9,'V','Cloak',fadeCD,840],[S.shoot?(S.kit[0]<0?6:0):S.kit[1]<0?1:1+S.gun,'Q','Switch',0,1]])]
  if(summoner)skillsNow=[[7,'J','Bolt',p.cd,16],skillsNow[1],skillsNow[2],[16,'K',packTime?'Foxes '+Math.ceil(packTime/60):'Summon',packCD,900],[12,'C','Heal',healCd,480],[11,'X','Ward',wardCd,720]]
  skillsNow.forEach(([id,key,n,cd,maxCD],i)=>{
  let x=14+i*133,y=641,hot=zoneBtn(x,y,125,70,()=>{if(i===0){keys.Mouse=1;cinema=0;if(!p.cd&&!p.dash)attack()}else press(key==='Shift'?'ShiftLeft':'Key'+key)})
@@ -1882,44 +1893,23 @@ function mainMenu(){
  txt(xpText(),123,687,14,muted);icon(14,416,654,46);txt(''+S.coin,444,662,20,gold)
 }
 
-// Shared by Mark's equipped weapon, shop icon and Ashfall.
-function gatlingModel(angle,flash,spin){
- c.save()
- c.translate(flash?-3:0,0)
- const steel='#65768e',edge='#c1d4de',dark='#1a2537'
- box(-6,-8,33,17,ink);box(-3,-6,28,10,steel);box(-2,-6,22,3,edge)
- box(4,6,8,12,dark);box(11,-14,19,6,ink);box(14,-12,13,3,gold)
- for(let i=0;i<6;i++){
-  let a=angle+i*pi/3,y=sin(a)*8
-  box(26,y-2,43,4,ink);box(26,y-1,43,2,cos(a)>0?edge:steel)
+function laserRifle(firing=false){
+ box(-6,-7,50,15,ink);box(-4,-5,39,10,'#52647a')
+ box(6,6,9,11,ink);box(8,7,5,8,'#4d6886')
+ box(10,-12,19,6,ink);box(12,-11,14,3,'#90dbff')
+ box(31,-4,30,8,'#063851');box(34,-2,28,4,'#43fcff')
+ for(let side of [-1,1]){
+  box(24,side*7-3,35,6,ink);box(26,side*7-2,31,3,'#becee3')
  }
- for(let x of [29,51,65]){
-  box(x,-11,6,23,ink);box(x+1,-10,4,20,steel);box(x+1,-9,4,4,edge)
-  box(x+1,5,4,4,dark)
- }
- box(13,-10,19,22,dark);box(14,-8,16,5,'#e6842d')
- for(let i=0;i<4;i++)box(15+i*4,-1,2,8,i<spin?ice:steel)
- dot(19,12,13,ink);dot(19,12,10,steel);dot(19,12,8,dark)
- for(let i=0;i<8;i++)dot(19+cos(angle+i*pi/4)*7,12+sin(angle+i*pi/4)*7,1.7,gold)
- dot(19,12,3,edge)
- if(flash){
-  let y=sin(angle)*5
-  poly('#ff8a2a',71,y-4,83,y-12,81,y-5,100,y,81,y+4,84,y+11,71,y+4)
-  poly('#fff7c6',70,y-3,89,y,70,y+3)
- }
- c.restore()
+ for(let j=0;j<4;j++)box(4+j*5,-3,3,6,ice)
+ dot(61,0,4,white)
+ if(firing){dot(61,0,16,'#3affff55');dot(61,0,7,ice);dot(61,0,4,white)}
 }
-function gatlingShot(hero,now,base){
- hero.spin=now-hero.lastRound<=base+3?min(4,hero.spin+1):0
- hero.lastRound=now
- sound(191,55,.08)
- return Math.round(base*(1-hero.spin/8))
-}
-function drawGatling(hero,now){
- let age=now-(hero.lastRound??-100)
- c.save();c.scale(1,cos(hero.aim)<0?-1:1)
- gatlingModel((hero.lastRound||0)*.28+min(age,16)*.32,age<2,age<16?hero.spin:0)
- c.restore()
+function pulseBeam(x,y,u,v,age){
+ if(age>=5)return
+ c.save();c.globalAlpha=1-age/5
+ line(x,y,u,v,14,'#0bbdff55');line(x,y,u,v,6,'#00eaff');line(x,y,u,v,2,white)
+ dot(u,v,10,'#55faff88');dot(u,v,5,white);c.restore()
 }
 
 
@@ -2893,13 +2883,13 @@ let ash
 S.depth??=1
 S.ashRune??=0
 const ashNames=['Mark','Zan the Great','Aya','Mika','Atlas'],ashIds=[0,1,6,2,7],ashD=(a,b)=>hypot(a.x-b.x,a.y-b.y)
-const ashSkills=[['Blade storm','Warwolf','Spirit foxes','Shadow dash','Hammerfall'],['Shuriken','Earthsplitter','Renewal','Frost blades','Gravity well'],['Gatling / sword','Blood shield','Star burst','Vanish','Iron guard']]
+const ashSkills=[['Blade storm','Warwolf','Spirit foxes','Shadow dash','Hammerfall'],['Shuriken','Earthsplitter','Renewal','Frost blades','Gravity well'],['Laser / sword','Blood shield','Star burst','Vanish','Iron guard']]
 const ashCost=[35,20,0],ashTimes=[210,140,300]
 function ashStart(){
  roaming=false;practice=false;match=null;go('ash')
  let depth=S.depth,r=(depth-1)%10,list=pathBoss.filter(b=>b.id<62&&district(b.id)===r).sort((a,b)=>bossLevel(a.id)-bossLevel(b.id))
  let n=list[floor((depth-1)/10)%list.length].id
- let a=ash={depth,r,n,hero:S.ashHero??0,rounds:[],brass:[],flash:0,aim:0,guardTime:0,x:0,y:0,face:1,energy:100,hp:1,cd:[0,0,0],pots:3,attack:0,roll:0,inv:0,shield:0,gun:false,foes:[],fx:[],zones:[],time:0,state:'',seals:[],prizes:[],pet:0,petCD:0}
+ let a=ash={depth,r,n,hero:S.ashHero??0,beam:null,flash:0,aim:0,guardTime:0,x:0,y:0,face:1,energy:100,hp:1,cd:[0,0,0],pots:3,attack:0,roll:0,inv:0,shield:0,gun:false,foes:[],fx:[],zones:[],time:0,state:'',seals:[],prizes:[],pet:0,petCD:0}
  a.expert=depth>15
  a.guardian=depth>=16&&depth<=35?expertNames[depth-16]:foes[n]
  a.guardType=retinue(n,a.guardian)
@@ -2950,7 +2940,7 @@ function ashAttack(e){
  if(!e||ashD(a,e)>range||a.attack)return
  a.face=sign(e.x-a.x)||1;a.attack=range>120?14:19;a.energy=min(100,a.energy+7)
  let dmg=25+rank()*4+(a.hero===0?(a.gun?max(0,S.level[0])*4:max(0,S.kit[0])*6):5)
- if(!a.hero&&a.gun){fireRound(e,dmg);return}
+ if(!a.hero&&a.gun){firePulse(e,dmg);return}
  if(range>120){ashFx(a,ice,'',0,e);ashHit(e,dmg*.76);sound(480,70,.1)}
  else{ashFx(a,a.hero?gold:ice,'',130);for(let f of ash.foes)if(ashD(a,f)<135)ashHit(f,dmg,a.hero,'blade');sound(640,70,.1)}
 }
@@ -2962,7 +2952,7 @@ function ashKey(k){
  if(k==='KeyL')return openPack()
  if(k==='KeyY')return openLoot()
  if(k==='KeyT'){S.ashAuto=!S.ashAuto;save();return}
- if(k==='Tab'){a.lastRound=undefined;a.hero=(a.hero+1)%5;S.ashHero=a.hero;save();ashFx(a,ice,'',100);return}
+ if(k==='Tab'){a.hero=(a.hero+1)%5;S.ashHero=a.hero;save();ashFx(a,ice,'',100);return}
  if(k==='KeyF'&&a.pots&&a.hp<a.cap){a.hp=min(a.cap,a.hp+a.cap*.48);a.pots--;ashFx(a,'#80ef98','Heal');sound(410,1080);return}
  if(k==='Space'&&!a.roll){
  if(a.zones.some(z=>z.life<=12&&ashD(z,a)<z.r)){
@@ -2990,7 +2980,7 @@ function ashKey(k){
  if(h===2)a.hp=min(a.cap,a.hp+a.cap*.24),ashFx(a,'#65ffb0','Renewal',125)
  if(h===3){blast(a,325,1,ice);for(let b of a.foes)if(ashD(a,b)<325)b.stun=b.b?30:95}
  if(h===4){for(let b of a.foes)if(!b.b&&ashD(a,b)<395){b.x=a.x+(b.x-a.x)*.18;b.y=a.y+(b.y-a.y)*.18}blast(a,175,1.1,'#c796fa')}
- }else if(!h){a.lastRound=undefined;a.gun=!a.gun;a.cd[i]=18}
+ }else if(!h){a.gun=!a.gun;a.cd[i]=18}
  else if(h===1)a.shield=min(a.cap*.55,a.cap-a.hp+25)
  else if(h===3)a.inv=135
  else if(h===4){a.guardTime=220;a.shield=max(a.shield,a.cap*.35)}
@@ -3013,7 +3003,7 @@ function ashTick(){
  a.moving=false
  if(dx||dy){a.dest=a.target=null;ashWalk(a,{x:a.x+dx*10,y:a.y+dy*10},5.7)}
  else if(a.dest){ashWalk(a,a.dest,5.7);if(!a.moving||hypot(a.x,a.y)>1079)a.dest=null}
- stepRounds()
+
  let near=ashNear(),range=a.hero===2||!a.hero&&a.gun?475:117
  let e=a.target||(keys.KeyJ||S.ashAuto&&near&&ashD(a,near)<=range?near:null)
  a.lock=e
@@ -3149,12 +3139,12 @@ function ashDraw(){
  guardSprite(a.guardType,pose,x,y,h,b.face,!!b.flash)
  if(b.elite){box(x-75,y-h-35,150,21,ink);mid(a.guardType.name,x,y-h-19,14,a.guardType.color)}
  }
- if(me&&a.hero===0&&a.gun)drawAshGatling(a)
+ if(me&&a.hero===0&&a.gun)drawPulseLaser(a)
  if(me&&a.hero===3&&a.inv)ashRing(x,y,55,ice)
  if(!me){box(x-25,y-h-11,50,6,ink);box(x-24,y-h-10,48*b.hp/b.max,4,b.elite?gold:red)}
  else if(a.shield)ashRing(x,y-40,66,ice,3,'#6acaff22')
  }
- drawRounds(a)
+ if(a.beam){let [x,y]=ashScreen(a.beam.from),[u,v]=ashScreen(a.beam.to);pulseBeam(x,y-38,u,v-38,a.time-a.beam.at)}
  if(a.pet)for(let d of [-1,1]){
  let x=640+d*71,y=319+sin(t*.1)*6
  ashGlow(x,y,53,'#ff642aaa');poly(gold,x-22,y-22,x,y-9,x+22,y-22,x+15,y+6,x,y+16,x-15,y+6);dot(x-7,y,3,ink);dot(x+7,y,3,ink)
@@ -3191,7 +3181,7 @@ function ashDraw(){
  if(a.counter||a.combo)mid(a.counter?'COUNTER   +35% damage':'Hit chain    '+a.combo+' / 3',640,583,17,a.counter?ice:gold)
  if(!a.hero){frameBox(21,531,234,54,ink,ice);txt('Sword lifesteal   5%',34,552,15,'#83f4ac');txt('Auto dodge <10%   '+(a.dodgeUsed?'Spent':'Ready'),34,573,15,a.dodgeUsed?muted:ice)}
  let h=a.hero
- let row=[['Tab',ashNames[h],16+h,0],['J',h===0?a.gun?'Gatling':'Slash':['','Claws','Bolt','Slice','Smash'][h],h===0?+a.gun:[0,6,13,0,10][h],a.attack],...ashSkills.map((n,i)=>[['1','2','Q'][i],n[h],[[13,6,23,8,10],[7,10,12,7,13],[1,11,28,9,11]][i][h],a.cd[i]]),['Space','Dodge',8,a.roll],['F','Heal ×'+a.pots,29,0]]
+ let row=[['Tab',ashNames[h],16+h,0],['J',h===0?a.gun?'Pulse':'Slash':['','Claws','Bolt','Slice','Smash'][h],h===0?+a.gun:[0,6,13,0,10][h],a.attack],...ashSkills.map((n,i)=>[['1','2','Q'][i],n[h],[[13,6,23,8,10],[7,10,12,7,13],[1,11,28,9,11]][i][h],a.cd[i]]),['Space','Dodge',8,a.roll],['F','Heal ×'+a.pots,29,0]]
  row.forEach(([key,name,id,cd],i)=>{
  let x=302+97*i,hot=zoneBtn(x,609,94,87,()=>key==='J'?ashAttack(ashNear()):ashKey(key==='1'||key==='2'?'Digit'+key:key.length===1?'Key'+key:key))
  box(x,609,94,87,hot?'#443640':'#1b1925');icon(id,x+47,641,51)
@@ -3250,35 +3240,15 @@ function drawAshPick(){
  })
  mid('The Ember Oath    •    Free the three seals, return their embers to the altar and defeat its guardian.',640,649,19,gold)
 }
-function fireRound(e,dmg){
- let a=ash,u=Math.atan2(e.y-a.y,e.x-a.x),vx=cos(u),vy=sin(u)
- a.aim=Math.atan2(vy*.56,vx);a.flash=2;a.attack=gatlingShot(a,a.time,10)
- a.rounds.push({x:a.x+vx*32,y:a.y+vy*32,vx,vy,dmg:dmg*.72,ttl:23})
- a.brass.push({x:a.x,y:a.y,vx:-a.face*(1+Math.random()*2),vy:-1.8,life:23})
-
+function firePulse(e,dmg){
+ const a=ash
+ a.aim=Math.atan2((e.y-a.y)*.56,e.x-a.x);a.flash=3;a.attack=11
+ a.beam={from:{x:a.x,y:a.y},to:{x:e.x,y:e.y},at:a.time}
+ ashHit(e,dmg*.72,0,'gun');S.shots++;ashFx(e,ice,'',28);sound(1050,45,.1)
 }
-function stepRounds(){
- let a=ash
- a.brass=a.brass.filter(b=>{b.x+=b.vx;b.y+=b.vy;b.vy+=.32;return --b.life>0})
- a.rounds=a.rounds.filter(b=>{
- for(let i=0;i<3;i++){
- b.x+=b.vx*9;b.y+=b.vy*9
- let e=a.foes.find(e=>e.hp>0&&ashD(b,e)<(e.b?52:33))
- if(e){ashHit(e,b.dmg,0,'gun');S.shots++;ashFx(e,gold,'',28);sound(321,52,.095);return false}
- }
- return --b.ttl>0
- })
-}
-function drawAshGatling(a){
- c.save();c.translate(640,296);c.rotate(a.aim);c.scale(.88,.88)
- drawGatling(a,a.time);c.restore()
-}
-function drawRounds(a){
- for(let b of a.rounds){
- let [x,y]=ashScreen(b);c.save();c.translate(x,y-38);c.rotate(Math.atan2(b.vy*.56,b.vx))
- box(-7,-2,11,4,'#d79338');dot(4,0,2,'#fffad0');box(-6,-2,8,1,white);c.restore()
- }
- for(let b of a.brass){let [x,y]=ashScreen(b);c.save();c.translate(x,y-38);c.rotate(b.life*.59);box(-3,-1,7,3,gold);c.restore()}
+function drawPulseLaser(a){
+ c.save();c.translate(640,296);c.rotate(a.aim);c.scale(1,cos(a.aim)<0?-1:1)
+ laserRifle(a.flash>0);c.restore()
 }
 function ashQuest(a){
  if(a.state==='Depth cleared')return {text:'The Ember Oath complete'}
