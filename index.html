@@ -278,8 +278,8 @@ const places=['Crossing','Temple','Ramparts','Summit','Citadel']
 const folks='Rin Ken Aya Jun Sora Mio Tao Rei Nao Kira Ren Aki Yui Riku Hana Kaito Iro Gen Emi Kai Yuna Haru Sumi Jin Yu Nori Mei Taro Kaede Sho Ume Daichi Nami Haku Ao Yuri Sol Reiha Yori Eiko'.split(' ')
 const skills=['Air jump','Quick dash','Soul leech','Piercing rounds','Iron skin','Long blade','Rapid fire','Phoenix']
 const effects=['Jump again in the air','Dash recovers faster','Boss hits heal 8 HP every 3s','Bullets pierce foes','Take 30% less damage','Increase sword reach','Shoot 25% faster','Revive once per arena']
-const guns=['Pulse laser','Rapid laser','RPG'],swords=['Reed','Gale','Lotus','Tiger','Moon','Tempest','Dawn','Dragon','Starfall']
-let S={won:0,coin:90,blade:0,level:[0,-1,-1],gun:0,shoot:false,tasks:{},kills:0,cuts:0,zips:0,dashes:0,shots:0}
+const guns=['Pulse laser','Rapid laser','RPG','Ember Scatter','Volt Weaver','Dawn Lance'],swords=['Reed','Gale','Lotus','Tiger','Moon','Tempest','Dawn','Dragon','Starfall']
+let S={won:0,coin:90,blade:0,level:[0,-1,-1,-1,-1,-1],gearSet:2,gun:0,shoot:false,tasks:{},kills:0,cuts:0,zips:0,dashes:0,shots:0}
 // Keep the Wardens release separate from every earlier save and backup.
 let saveSlot='world',worldProfile=null,ashProfile=null
 const starterData=JSON.stringify(S)
@@ -300,7 +300,7 @@ function home(i=current().r){
 function start(){if(!S.trained)return training();wander()}
 function help(){back=mode;go('help')}
 function swap(){if(summoner||tank)return say("Only Mark switches weapons. Tab to switch heroes.") ;if(S.kit[1]<0)return say('Equip a gun in town first.');advance(4);S.shoot=!S.shoot;sound(300,900)}
-function cycle(){if(summoner||tank)return say("Only Mark carries guns.") ;if(S.kit[1]<0)return say("No gun equipped");do{S.gun=(S.gun+1)%3}while(S.level[S.gun]<0);S.kit[1]=S.gun;S.shoot=true;sound(240,600)}
+function cycle(){if(summoner||tank)return say("Only Mark carries guns.") ;if(S.kit[1]<0)return say("No gun equipped");do{S.gun=(S.gun+1)%guns.length}while(S.level[S.gun]<0);S.kit[1]=S.gun;S.shoot=true;sound(240,600)}
 if(S.bossWins==null){
  S.bossWins=0
  for(let i=0;i<16;i+=5)if(typeof S.tasks[i]==='number')S.tasks[i]=S.kills-S.tasks[i]>=3?-1:0
@@ -323,9 +323,9 @@ function townScreen(){
  ser(towns[town],48,54,38);txt('TOWN  '+num(town+1)+'    /    '+'BOSSES  '+pathBoss.filter(b=>cleared(b.id)).length+' / '+pathBoss.length,50,89,16,gold)
  button(389,35,211,53,'FIELD KIT   L',()=>openPack(),true);txt(S.coin+' G',735,68,21,gold,'right');button(750,36,155,48,'BOSSES   M',()=>go('map'));button(916,36,155,48,'SKILLS   I',()=>go('skills'));button(1082,36,155,48,'WORLD   W',()=>wander(hamlet(town)),true)
  for(let i=0;i<4;i++){
- let x=190+i*300;let hot=zoneBtn(x-130,133,260,212,()=>{npc=i;timer=0})
+ let x=190+i*300;let hot=zoneBtn(x-130,133,260,212,()=>{npc=i;armPage=0;timer=0})
  frameBox(x-130,133,260,212,hot?panels[2]:panels[0],i===npc?red:muted);icon(16+i+town%2*4,x,239,205)
- button(x-130,350,260,49,folks[town*4+i]+'   /   '+['Scout','Hunter','Forge','Guns'][i],()=>{npc=i;timer=0},npc===i)}
+ button(x-130,350,260,49,folks[town*4+i]+'   /   '+['Scout','Hunter','Forge','Guns'][i],()=>{npc=i;armPage=0;timer=0},npc===i)}
  box(0,412,1280,308,ink)
  const name=folks[town*4+npc]
  if(npc<2){
@@ -416,7 +416,7 @@ function hit(e,d,kind,zan=tank,rate=.15){
  if(kind&&!match)S[kind]++;if(e.b&&bonus(4)&&!p.drainCD){p.hp=min(hpMax(),p.hp+1+S.worn[4]%6);p.drainCD=90}
  if(e.b&&has(2)&&!p.soulCD){p.hp=min(hpMax(),p.hp+8);p.soulCD=180}
  if(e.b||kind)sound(321,52,.095)
- d=Math.ceil(d*(1+(bonus(0)+(e.b?bonus(5):0))/100)*(1+.02*(rank()-1))*(e.b&&kind===(stage%2?'shots':'cuts')?1.35:1))
+ d=Math.ceil(d*(1+(bonus(0)+(e.b?bonus(5):bonus(10)))/100)*(1+.02*(rank()-1))*(e.b&&kind===(stage%2?'shots':'cuts')?1.35:1))
  if(kind==='shots')d=markShot(d)
  if(kind==='cuts'&&heroIndex()===0&&S.kit[0]>=0)bladeDrain(p,hpMax(),min(d,e.hp))
  if(zan)siphon(min(d,e.hp),rate);if(kind==="cuts"||d>=83)freeze=3;e.hp-=d;e.flash=6;combo++;chain=80;shake=3;burst(e.x,e.y-(e.b?66:28),gold,7)
@@ -446,7 +446,12 @@ function attack(){if(p.leap||p.roll||p.hook)return;if(summoner)return bolt(p.x,p
  for(let a of enemies)if(dist(a)<(has(5)?176:129)+(a.b?26:0))hit(a,S.kit[0]<0?14:28+7*S.kit[0],'cuts')
  }else{
  let i=S.gun,l=S.level[i],a=Math.atan2(e.y-(e.b?65:25)-p.y+(p.slide?16:36),e.x-p.x),v=[22,38,13][i]
- p.aim=a;p.cd=Math.ceil([6,4,39][i]*(has(6)?.75:1))
+ p.aim=a;p.cd=Math.ceil(delays[i]*(has(6)?.75:1))
+ if(i>=3){
+ const origin={x:p.x,y:p.y-(p.slide?22:50)};if(i===5&&abs(e.y-p.y)<15){origin.y=e.y-(e.b?65:31);p.aim=p.face===1?0:pi}
+ p.arcs=altShot(i,origin,e,enemies,o=>({x:o.x,y:o.y-(o.b?65:31)}),(o,f)=>hit(o,baseShot(i,l)*f,'shots',false),frame)
+ return
+ }
  if(i===0){
  const x=p.x,y=p.y-(p.slide?25:50),dx=e.x-x,dy=e.y-(e.b?65:31)-y
  p.aim=Math.atan2(dy,dx)
@@ -663,7 +668,8 @@ function mark(){
  sprite(+tank,k,p.x,p.y-(k===0?1.5*sin(frame*.085):0),h,p.face,p.inv>50)
  if(tank){if(p.swing>6)streak(p.x+p.face*86,p.y-59,p.face,.51,gold,(12-p.swing)/7)}else if(S.shoot){
  c.save();c.translate(p.x,p.y-(p.slide?25:h*.48));c.rotate(S.gun===0&&frame-(p.beam?.at??-50)>10?(p.face<0?pi:0):p.aim)
- if(S.gun===0){c.scale(1,cos(p.aim)<0?-1:1);laserRifle(frame-(p.beam?.at??-50)<3)}
+ if(S.gun>=3){c.scale(1,cos(p.aim)<0?-1:1);gunArt(S.gun,p.cd>delays[S.gun]*(has(6)?.75:1)-3)}
+ else if(S.gun===0){c.scale(1,cos(p.aim)<0?-1:1);laserRifle(frame-(p.beam?.at??-50)<3)}
  else{
  box(10,-6,51,12,ink);box(12,-5,47,4,S.gun===1?ice:gold)
  if(p.cd>[3,1,26][S.gun])poly(gold,60,-9,96,0,60,8)}
@@ -699,6 +705,7 @@ function arena(){
  if(quake){for(let i=0;i<12;i++){
  let x=origin+side*i*44,y=620-(36+abs(sin(i*33))*110)*sin(pi*quake/33)
  poly(gold,x-25,622,x+side*19,y,x+24,622);poly('#483338',x-18,623,x+side*18,y+12,x+21,623);line(x,y+20,x+11,620,3,red)}}
+ drawArcs(p.arcs,frame,o=>[o.x,o.y])
  if(p.beam){let b=p.beam;pulseBeam(b.x,b.y,b.u,b.v,frame-b.at)}
  enemies.forEach(demon);drawTeam();c.globalAlpha=veil?.3:1;mark();c.globalAlpha=1;wolfFX()
  for(let b of bullets){if(b.star){if(!b.wait){c.save();c.translate(b.x,b.y);c.rotate(t*.5);poly(ice,0,-15,4,-3,15,0,3,4,0,15,-4,3,-15,0,-3,-4);dot(0,0,3,ink);c.restore()}continue}if(b.magic){dot(b.x,b.y,12,"#ff9afa66");dot(b.x,b.y,7,"#f292ff");dot(b.x,b.y,4,white)}else if(b.bad){dot(b.x,b.y,12,b.ward?'#bb5aff':stage>=40?accent[bossArt(stage)]:red);dot(b.x,b.y,6,paper)}else line(b.x,b.y,b.x-b.dx*(b.i===1?2:1),b.y-b.dy*(b.i===1?2:1),[4,5,11][b.i],[gold,ice,red][b.i])}
@@ -773,7 +780,7 @@ function press(k){
  if(mode==='loot'){if(k==='Escape'||k==='KeyY')return go(lootBack);if(spareView){
  if(k==='Enter')moveCopy('take')
  selectedSpare=(selectedSpare+20+({ArrowUp:-5,ArrowDown:5,ArrowLeft:-1,ArrowRight:1}[k]||0))%20;return}
- if(k==='Enter')wear();pick=(pick+60+({ArrowUp:-6,ArrowDown:6,ArrowLeft:-1,ArrowRight:1}[k]||0))%60;return}
+ if(k==='Enter')wear();pick=(pick+72+({ArrowUp:-6,ArrowDown:6,ArrowLeft:-1,ArrowRight:1}[k]||0))%72;return}
  if(k==='KeyY'&&(['title','town','gear','grid','win'].includes(mode)||(!practice&&!match&&['fight','pause'].includes(mode))))return openLoot()
  if(mode==='title'&&k==='KeyA')return go('lobby')
  if(mode==='lobby'){if(k==='Escape')go('title');if(k==='Enter')beginMatch(0);return}
@@ -858,7 +865,7 @@ window.addEventListener('load',()=>requestAnimationFrame(draw))
 // Inventory IDs are independent of the highest forge tier owned.
 S.xp??=S.won*100
 S.kit??=[S.blade,S.gun,0,2,3]
-const rank=()=>min(54,1+floor(S.xp/100)),hpMax=(z=tank)=>(z?240:100)+5*(rank()-1)
+const rank=()=>min(54,1+floor(S.xp/100)),hpMax=(z=tank)=>(z?240:100)+5*(rank()-1)+bonus(11)
 const protection=z=>S.kit[2]<0?0:(z?90:35)+(S.kit[2]===1?30:0)+5*S.plating+bonus(8)
 const roles=['','','Duelist','Ranger','','','Healer','Tank','Boss','Boss']
 let loan,slot=0,practice=false,lesson=0,earned=0,ward=0,wardCd=0,healCd=0,healGlow=0
@@ -879,20 +886,20 @@ function guide(){
 }
 function label(j,id){
  if(id<0)return 'Empty'
- return j===0?swords[id]+' katana':j===1?guns[id]+' Lv. '+(S.level[id]+1):j===2?['Steel plates','Heavy plates'][id]:roster[id]
+ return j===0?swords[id]+' katana':j===1?guns[id]+' Lv. '+(S.level[id]+1):j===2?['Koi Mail','Oni Shell'][id]:roster[id]
 }
 function equip(id){
  let a=S.kit
  if(slot>2&&id>=0&&a[7-slot]===id)a[7-slot]=a[slot]
  a[slot]=id
- if(slot===1){if(id>=0)S.gun=id;S.shoot=id>=0}
+ if(slot===1){if(id>=0)S.gun=id;S.shoot=id>=0;if(kitBack==="ash"&&ash)ash.gun=id>=0}
  if(slot===0&&id>=0)S.shoot=false
  save();sound(300,890)
 }
 let kitTab=0,kitBack='town',bench=new Map()
 const kitFrame=document.createElement('canvas')
 kitFrame.width=1280;kitFrame.height=720
-const slotNames=['Katana','Firearm','Armor','Ally 1','Ally 2','Fang','Aegis','Wing','Crown','Heart','Prism','Paw','Wind','Seal','Star']
+const slotNames=['Katana','Firearm','Armor','Ally 1','Ally 2','Shard', 'Ward', 'Spur', 'Coin', 'Bloom', 'Lens', 'Collar', 'Step', 'Shell', 'Purse', 'Mask', 'Root']
 function choosePage(i){
  kitTab=i;slot=[0,2,5,0][i];buttons=[]
 }
@@ -925,11 +932,11 @@ function slotArt(j,id,x,y,d,dim=false){
  if(id<0){mid('+',x,y+7,22,muted);return}
  if(j>=5)gem(id,x,y,d,dim)
  else if(j>=3)badge(id,x-d/2,y-d/2,d)
- else{c.save();if(dim)c.globalAlpha=.44;if(j===0&&id>0)c.filter='hue-rotate('+(id*43)+'deg)';icon(j===0?0:j===1?1+id:4+id,x,y,d);c.restore()}
+ else{c.save();if(dim)c.globalAlpha=.44;if(j===0&&id>0)c.filter='hue-rotate('+(id*43)+'deg)';icon(j===0?0:j===1?weaponIcons[id]:4+id,x,y,d);c.restore()}
 }
 function kitItems(j){
  if(j===0)return swords.map((_,i)=>i).filter(i=>i<=S.blade)
- if(j===1)return [0,1,2].filter(i=>S.level[i]>=0)
+ if(j===1)return guns.map((_,i)=>i).filter(i=>S.level[i]>=0)
  if(j===2)return rank()>=3?[0,1]:[0]
  if(j<5)return [2,3,6,7]
  return tiers.map((_,i)=>(j-5)*6+i)
@@ -942,13 +949,13 @@ function switchItem(j,id){
 }
 function kitName(j,id){
  if(id<0)return 'Empty'
- return j>=5?tiers[id%6]+' '+charms[j-5]:label(j,id)
+ return j>=5?itemName(id):label(j,id)
 }
 function kitStat(j,id){
  if(j>=5)return effectsOf(id)
  if(j>=3)return roles[id]+'  •  '+({2:'Cut',3:'Volley',6:'Heal',7:'Shield'})[id]
  if(j===2)return (35+id*30+5*S.plating+bonus(8))+' / '+(90+id*30+5*S.plating+bonus(8))+' armor'
- return j===0?(28+id*7)+' DMG • 5% lifesteal':gunDamage(id,S.level[id])+' damage'
+ return j===0?(28+id*7)+' DMG • 5% lifesteal':gunDamage(id,S.level[id])+' DMG • '+gunTraits[id]
 }
 function inventory(){
  c.drawImage(kitFrame,0,0);box(0,0,1280,720,'#030815ba')
@@ -962,30 +969,30 @@ function inventory(){
  if(travel)tabs.push('Quests   O')
  tabs.forEach((n,i)=>button(206+i*219,144,211,43,n,()=>choosePage(i),i===kitTab))
  if(kitTab===3)return journal()
- let rows=[[0,1],[2,3,4],[5,6,7,8,9,10,11,12,13,14]][kitTab]
+ let rows=[[0,1],[2,3,4],[5,6,7,8,9,10,11,12,13,14,15,16]][kitTab]
  txt('EQUIPPED',207,218,14,gold)
  txt(slotNames[slot].toUpperCase()+'   /   '+(slot>=5?'BOSS RELICS':slot<2?'MARK':'PARTY'),467,218,14,gold)
  rows.forEach((j,i)=>{
- let y=230+i*36,id=activeItem(j),hot=zoneBtn(206,y,244,34,()=>{slot=j;buttons=[]})
- frameBox(206,y,244,34,hot?panels[2]:slot===j?'#343245':panels[1],slot===j?gold:'#40516b')
- slotArt(j,id,235,y+17,30)
- txt(slotNames[j],266,y+14,13,muted)
- txt(kitName(j,id),266,y+29,15,id<0?muted:white)
+ let y=230+i*30,id=activeItem(j),hot=zoneBtn(206,y,244,29,()=>{slot=j;buttons=[]})
+ frameBox(206,y,244,29,hot?panels[2]:slot===j?'#343245':panels[1],slot===j?gold:'#40516b')
+ slotArt(j,id,235,y+14,26)
+ txt(slotNames[j],266,y+12,12,muted)
+ txt(kitName(j,id),266,y+26,14,id<0?muted:white)
  })
  let ownedIds=kitItems(slot)
- let display=slot===0?swords.map((_,i)=>i):slot===1?[0,1,2]:slot===2?[0,1]:ownedIds
+ let display=slot===0?swords.map((_,i)=>i):slot===1?guns.map((_,i)=>i):slot===2?[0,1]:ownedIds
  display.forEach((id,i)=>{
  let x=467+i%3*205,y=230+floor(i/3)*121,owned=ownedIds.includes(id)&&(slot<5||S.drops[id]>0),on=activeItem(slot)===id
  let f=on?ice:!owned?muted:slot>=5?hues[id%6]:gold
  frameBox(x,y,197,114,on?'#12343d':panels[1],on?ice:'#43546a')
  slotArt(slot,id,x+31,y+27,46,!owned)
- let title=!owned&&slot===1?guns[id]:kitName(slot,id),stat=!owned&&slot===1?gunDamage(id,0)+' base damage':kitStat(slot,id)
+ let title=!owned&&slot===1?guns[id]:kitName(slot,id),stat=!owned&&slot===1?gunDamage(id,0)+' DMG • '+gunTraits[id]:kitStat(slot,id)
  txt(title,x+60,y+27,min(16,130/(title.length*.58)),f)
  mid(stat,x+99,y+63,min(14,180/(stat.length*.55)),owned?white:muted)
  if(owned)button(x+9,y+72,179,34,on?'Unequip':slot===3||slot===4?S.kit.includes(id,3)?'Move here':'Equip':'Equip',()=>switchItem(slot,id),!on)
  else mid(['Visit forge','Visit gunsmith','Requires Lv 3'][slot]||'Undiscovered',x+98,y+95,15,muted)
  })
- let note=slot>=5?'One per type. Defeat bosses to collect more.':slot>=3?'Choose an ally to fill this party slot.':slot===2?'Armor values show Mark / Zan. Heavy plates unlock at Lv 3.':slot===1?'Buy and upgrade firearms in town.':'Mark auto-dodges one hit below 10% HP. Empty slot uses fists.'
+ let note=slot>=5?'One per type. Defeat bosses to collect more.':slot>=3?'Choose an ally to fill this party slot.':slot===2?'Armor values show Mark / Zan. Oni Shell unlocks at Lv 3.':slot===1?'Equip a firearm here. Press R to cycle owned weapons.':'Mark auto-dodges one hit below 10% HP. Empty slot uses fists.'
  txt(note,207,623,16,muted)
  button(880,598,195,37,'Inventory   Y',()=>openLoot())
 }
@@ -1766,9 +1773,10 @@ function wolfHUD(){
 ;
 
 const panels=['#101928','#192639','#233550'],white='#f6f6f2',muted='#a7b9ce'
-const items=['Katana','Pulse laser','Rapid laser','Rocket launcher','Steel plates','Heavy plates','Gauntlet','Shuriken','Dash','Cloak','Ground slam','Barrier','Heal','Shockwave','Coins','Hook','Scout','Hunter','Smith','Gunsmith','Scout','Hunter','Smith','Gunsmith','Town','Gate','Shrine','Escort cart','Sun shard','Health pack','Cover','Treasure']
+const items=['Katana','Pulse laser','Rapid laser','Rocket launcher','Koi Mail','Oni Shell','Gauntlet','Shuriken','Dash','Cloak','Ground slam','Barrier','Heal','Shockwave','Coins','Hook','Scout','Hunter','Smith','Gunsmith','Scout','Hunter','Smith','Gunsmith','Town','Gate','Shrine','Escort cart','Sun shard','Health pack','Cover','Treasure']
 const icons=['gear','objects'].map(n=>{let pic=new Image();pic.src=embedded[n];return pic})
 function icon(id,x,y,size){
+ if(id>=32){c.save();c.translate(x,y);c.rotate(-.45);c.scale(size/85,size/85);c.translate(-28,0);gunArt(id-29,false);c.restore();return}
  if(id===1){
  c.save();c.translate(x,y);c.rotate(-.48);c.scale(size/76,size/76);c.translate(-27,0);laserRifle();c.restore();return
  }
@@ -1810,8 +1818,8 @@ function heroHUD(){
 }
 function tray(){
  box(0,634,1280,86,'#090f1d')
- let weapon=tank?6:S.shoot?1+S.gun:S.kit[0]<0?6:0
- let skillsNow=[[weapon,'J',tank?'Claws':S.shoot?S.gun===0?'Pulse':'Fire':S.kit[0]<0?'Punch':'Slash',p.cd,tank?22:S.shoot?Math.ceil([6,4,39][S.gun]*(has(6)?.75:1)):13],[8,'Shift',tank?'Charge':'Dash',p.rest,Math.round((has(1)?32:48)*(1-bonus(2)/100))],[15,'E','Hook',0,1],...(tank?[[13,'K','Wave',waveCD,270],[10,'G','Slam',slam,105],[11,'B','Shield',0,1]]:[[7,'K','Stars',stars,65],[9,'V','Cloak',fadeCD,840],[S.shoot?(S.kit[0]<0?6:0):S.kit[1]<0?1:1+S.gun,'Q','Switch',0,1]])]
+ let weapon=tank?6:S.shoot?weaponIcons[S.gun]:S.kit[0]<0?6:0
+ let skillsNow=[[weapon,'J',tank?'Claws':S.shoot?S.gun===0?'Pulse':'Fire':S.kit[0]<0?'Punch':'Slash',p.cd,tank?22:S.shoot?Math.ceil(delays[S.gun]*(has(6)?.75:1)):13],[8,'Shift',tank?'Charge':'Dash',p.rest,Math.round((has(1)?32:48)*(1-bonus(2)/100))],[15,'E','Hook',0,1],...(tank?[[13,'K','Wave',waveCD,270],[10,'G','Slam',slam,105],[11,'B','Shield',0,1]]:[[7,'K','Stars',stars,65],[9,'V','Cloak',fadeCD,840],[S.shoot?(S.kit[0]<0?6:0):S.kit[1]<0?1:weaponIcons[S.gun],'Q','Switch',0,1]])]
  if(summoner)skillsNow=[[7,'J','Bolt',p.cd,16],skillsNow[1],skillsNow[2],[16,'K',packTime?'Foxes '+Math.ceil(packTime/60):'Summon',packCD,900],[12,'C','Heal',healCd,480],[11,'X','Ward',wardCd,720]]
  skillsNow.forEach(([id,key,n,cd,maxCD],i)=>{
  let x=14+i*133,y=641,hot=zoneBtn(x,y,125,70,()=>{if(i===0){keys.Mouse=1;cinema=0;if(!p.cd&&!p.dash)attack()}else press(key==='Shift'?'ShiftLeft':'Key'+key)})
@@ -1915,25 +1923,16 @@ function pulseBeam(x,y,u,v,age){
 
 ;
 
-// A 6 by 10 atlas. Columns are rarity palettes and rows are relic silhouettes.
+// A 6 by 12 atlas. Columns are rarity palettes and rows are relic silhouettes.
 const tiers=['Normal','Uncommon','Rare','Epic','Legendary','Mythic']
 const hues=['#c3cfde','#5ee894','#56bdff','#c28aff','#ffbd4e','#ff547b']
-const charms=['Fang','Aegis','Wing','Crown','Heart','Prism','Paw','Wind','Seal','Star']
-const powers=[2,4,7,10,14,20]
-const effectsOf=i=>['+'+powers[i%6]+'% damage',powers[i%6]+'% damage reduction',powers[i%6]+'% faster dash recovery','+'+(10*(i%6+1))+' gold per boss','+'+(i%6+1)+' HP on boss hit / 1.5s','+'+powers[i%6]+'% boss damage','+'+powers[i%6]+'% pet damage',powers[i%6]+'% faster dodge recovery','+'+powers[i%6]+' armor capacity','+'+powers[i%6]+'% gold'][floor(i/6)]
-const masks=[
-'.........oo/........owb/.......owbo/......owbbo/.....owbbo./.og.owbbo../..ggwbbo.../...gggo..../..oa.gg..../.oa...g..../og.........',
-'.....g...../..gggwggg../ggbbbwwbbgg/gbbaaabbabg/gbaawwwaabg/.gbawwwabg./.gbbawaabg./..gbaabbg../...gbabg.../....gbg..../.....g.....',
-'..........w/.......wwwb/....wwwbbbo/..wwbbbbo../.wbbawwwwb./wbaabbbbo../wbagawwwb../baggbbbo.../bggaawo..../gaabbo...../gao........',
-'.....w...../....gwg..../g....g....g/wg..gbg..gw/gbggbbbggbg/.gbbawabbg./.gggwwwggg./.gaabbbbag./.ggggggggg./..w..g..w../...........',
-'.........../..oo...oo../.owbo.obbo./owwwbobbbbo/owwbbbbbaao/obbbbbbbaao/.obbbbbaao./..obbbaao../...obaao.../....oao..../.....o.....',
-'.....w...../....gwg..../...gwwbg.../..gwwbbag../.gwbbbaagg./gwbbwwbaaag/.gabbbbaag./..gaabbag../...gaabg.../....gag..../.....g.....'
-]
-masks.push('...oo.oo.../..owgogwo../..oggoggo../oo.oo.oo.oo/ogo.....ogo/ogo.ooo.ogo/.o.owbbo.o./..owbbbbo../.owbbabbbo./.obbaaaabo./..oo...oo..','.......ooo./......owbbo/......o.oao/..ooooooobo/.owbbbbbao./..ooooooo../.........o./.oooooooobo/owbbbbbbao./.ooooooao../.....ooo...')
-masks.push('..ggggggg../.gwbbbbbag./.gbgggggag./.gbgwbbgag./.gbgwbbgag./.gbgggggag./.gaaaaaaag./..ggggggg../...g...g.../..gg...gg../..g.....g..','.....w...../.....g...../....gwg..../...ogwgo.../..ggwwwgg../wggwwwwwggw/..ggwwwgg../...ogbgo.../....gbg..../.....g...../.....b.....')
-const atlasLoot=document.createElement('canvas');atlasLoot.width=90;atlasLoot.height=150
+const charms=slotNames.slice(5),relicNames=['Flint Kiss', 'Briar Tooth', 'Glass Viper', 'Thunderwake', 'Ruby Divide', 'Skybreaker', 'Oak Buckler', 'Iron Shell', 'Quiet Harbor', 'Ivory Keep', 'Avalon Wall', 'Last Refuge', 'Swift Pin', 'Kite Tail', 'River Rush', 'Blue Comet', 'Falcon Dive', 'Flashpoint', 'Tin Token', 'Fox Penny', 'Silver Tide', "King's Levy", 'Golden Pact', 'Midas Touch', 'Red Bud', 'Wild Orchid', 'Rain Lily', 'Blood Rose', 'Phoenix Seed', 'Eternal Spring', 'Hawk Eye', 'Hunter Glass', 'Frost Sight', 'Violet Scope', 'Solar Flare', 'Eclipse Gaze', 'Cub Bell', 'Lynx Bond', 'Wolf Call', 'Wild Chorus', 'Lion Pride', 'Beastlord', 'Dust Heel', 'Cat Tread', 'Mist Walk', 'Phantom Waltz', 'Sunrunner', 'Voidstride', 'Crab Scale', 'Slate Ring', 'Turtle Back', 'Obsidian Rib', 'Drake Hide', 'Titan Husk', 'Silk Pouch', 'Copper Knot', 'Lucky Thread', 'Vault Key', 'Royal Bounty', 'Infinite Mint', 'Crow Beak', 'Ogre Grin', 'Wolf Snarl', 'Reaper Veil', 'Ash Tyrant', 'Legion End', 'Moss Bark', 'Cedar Vein', 'Jade Branch', 'Spirit Grove', 'Elder Oak', 'World Tree']
+const powers=[3,5,8,12,17,24]
+const effectsOf=i=>['+'+powers[i%6]+'% damage',powers[i%6]+'% damage reduction',powers[i%6]+'% faster dash recovery','+'+(10*(i%6+1))+' gold per boss','+'+(i%6+1)+' HP on boss hit / 1.5s','+'+powers[i%6]+'% boss damage','+'+powers[i%6]+'% pet damage',powers[i%6]+'% faster dodge recovery','+'+powers[i%6]+' armor capacity','+'+powers[i%6]+'% gold','+'+powers[i%6]+'% minion damage','+'+powers[i%6]+' max HP'][floor(i/6)]
+const masks=['.........../......w..../....gwb..../...gwbb..../..gwbba..../...gba...../....a......', '.........../..ggggggg../..gbbwbba../..gbwwwba../..gbbwbaa../...gbaaa.../....gag..../.....g.....', '.........../.....g...../.....wg..../..wggbgaw../...wbbba.../....gaa..../...wa..a...', '.........../....ggg..../...gwbbg.../..gwggbbg../..gwbgbag../..gbggaag../...gbaag.../....ggg....', '.........../....wb.bw../..w.bbab.w./..bbgwggbb./...bgwggb../....baa..../.....g...../....ag.....', '.........../....ggg..../...gwbbg.../..gwbbbbg../..gbbbaag../...gbaag.../....gggg.../........g..', '.........../..g.....g../..bg...gb../...gbbbg.../....gwg..../....bwb..../.....a.....', '.........../....wbbb.../....gbba.../..w.bba..../...gbbbbg../....aaaaag.', '.........../.....g...../....gwg..../...gwbba.../..gwbbbba../..gbaabaa../...gaaaa...', '.........../....gwbg.../.....ga..../....gggg.../...wbbbbg../..gwbbbaag./...gaaaag../....gggg...', '.........../..w.....w../..gbgggbg../..abbbbba../...awawa.../...gabbg.../....gag....', '.........../.....g...../...gbgbg.../..gbwgwbg../...aagga.../.....g...../....gag..../...g.a.g...']
+const atlasLoot=document.createElement('canvas');atlasLoot.width=90;atlasLoot.height=180
 const pen=atlasLoot.getContext('2d')
-for(let i=0;i<60;i++){
+for(let i=0;i<72;i++){
  let rows=masks[floor(i/6)].split('/'),x=i%6*15+2,y=floor(i/6)*15+2
  for(let layer of [0,1])rows.forEach((r,v)=>[...r].forEach((ch,u)=>{
  if(ch==='.')return
@@ -1947,15 +1946,15 @@ function gem(i,x,y,d,dim=false){
  c.drawImage(atlasLoot,i%6*15,floor(i/6)*15,15,15,Math.round(x-d/2),Math.round(y-d/2),d,d);c.restore()
 }
 S.drops??=Array(36).fill(0);S.worn??=Array(6).fill(-1)
-while(S.drops.length<60)S.drops.push(0)
-while(S.worn.length<10)S.worn.push(-1)
+while(S.drops.length<72)S.drops.push(0)
+while(S.worn.length<12)S.worn.push(-1)
 let lootBack='title',pick=S.lastDrop??0,prizes=[]
-function bonus(row){let i=S.worn[row];return i<0||practice||match?0:powers[i%6]}
+function bonus(row){let i=S.worn[row];return i==null||i<0||practice||match?0:powers[i%6]}
 const bagLimit=9000,extraLimit=20
 S.spares??=Array(extraLimit).fill(-1)
 const bagSize=()=>S.drops.reduce((n,v)=>n+v,0)
 const spareSize=()=>S.spares.filter(i=>i>=0).length
-const itemName=i=>tiers[i%6]+' '+charms[floor(i/6)]
+const itemName=i=>relicNames[i]
 let spareView=false,selectedSpare=0,dropNotes=[],overflowGold=0
 function storeDrop(i,j){
  let room=S.spares.indexOf(-1),row=floor(i/6)
@@ -2045,30 +2044,30 @@ function lootGrid(){
  panelBG();ser('Inventory',47,65,42)
  txt(bagSize().toLocaleString('en-US')+' / 9,000',281,57,21,bagSize()>=bagLimit?red:ice)
  txt(S.coin+' gold',460,56,17,gold)
- button(604,25,169,49,'Relics   '+S.drops.filter(Boolean).length+' / 60',()=>spareView=false,!spareView)
+ button(604,25,169,49,'Relics   '+S.drops.filter(Boolean).length+' / 72',()=>spareView=false,!spareView)
  button(782,25,226,49,'Extra slots   '+spareSize()+' / 20',()=>spareView=true,spareView)
  meter(49,89,1180,6,min(1,bagSize()/bagLimit),bagSize()>=bagLimit?red:ice)
  button(1021,25,211,49,'Back   /   Esc',()=>go(lootBack))
  if(spareView)return extraGrid()
  tiers.forEach((n,j)=>mid(n,211+j*112,142,17,hues[j]))
- charms.forEach((n,j)=>txt(n,48,187+j*49,19,S.worn[j]>=0?white:muted))
- for(let i=0;i<60;i++){
- let j=i%6,k=floor(i/6),x=158+j*112,y=157+k*49,f=hues[j],owned=S.drops[i],active=S.worn[k]===i
- let hot=zoneBtn(x,y,105,45,()=>pick=i)
- frameBox(x,y,105,45,hot||pick===i?'#374966':owned?'#1b2a41':'#0d1626',pick===i?white:owned?f:'#2e405a')
- if(owned)dot(x+52,y+22,20,f+'22')
- gem(i,x+52,y+22,42,!owned)
- if(active){box(x+6,y+40,93,4,f);txt('✓',x+6,y+20,16,ice)}
+ charms.forEach((n,j)=>txt(n,48,182+j*41,19,S.worn[j]>=0?white:muted))
+ for(let i=0;i<72;i++){
+ let j=i%6,k=floor(i/6),x=158+j*112,y=157+k*41,f=hues[j],owned=S.drops[i],active=S.worn[k]===i
+ let hot=zoneBtn(x,y,105,37,()=>pick=i)
+ frameBox(x,y,105,37,hot||pick===i?'#374966':owned?'#1b2a41':'#0d1626',pick===i?white:owned?f:'#2e405a')
+ if(owned)dot(x+52,y+18,20,f+'22')
+ gem(i,x+52,y+18,42,!owned)
+ if(active){box(x+6,y+32,93,4,f);txt('✓',x+6,y+20,16,ice)}
  if(owned)txt('×'+owned,x+99,y+35,13,white,'right')
  }
  let i=pick,r=i%6,k=floor(i/6),f=hues[r],active=S.worn[k]
  frameBox(854,119,378,529,panels[0],f)
  mid(tiers[r].toUpperCase(),1043,159,18,f)
  dot(1043,250,71,f+'19');dot(1043,250,55,f+'22');gem(i,1043,249+3*sin(t*.05),135)
- ser(charms[k],1043,368,36,white,'center');mid(effectsOf(i),1043,403,21,f)
+ ser(itemName(i),1043,368,29,white,'center');mid(effectsOf(i),1043,403,21,f)
  mid(S.drops[i]?'Collected  ×'+S.drops[i]:'Undiscovered',1043,436,16,muted)
  box(887,461,311,1,'#465671')
- mid(active<0?'Empty slot':'Active   /   '+tiers[active%6]+' '+charms[k],1043,498,18,white)
+ mid(active<0?'Empty slot':'Active   /   '+itemName(active),1043,498,18,white)
  mid(active<0?'Equip a relic to gain its effect':effectsOf(active),1043,527,16,muted)
  if(S.drops[i])button(874,544,338,43,active===i?'Unequip   /   Enter':'Equip   /   Enter',wear,true)
  else mid('Find this relic in battle',1043,597,17,muted)
@@ -2077,7 +2076,7 @@ function lootGrid(){
  else mid('Extras full',955,620,16,muted)
  button(1047,595,165,41,'Sell 1   +'+goldReward(5*(1+r))+' gold',()=>moveCopy('sell'))
  }else if(S.drops[i])mid('Last copy protected',1043,622,16,muted)
- mid('Bosses drop new relics only. Collect all 60 to earn extra gold instead.',640,687,17,muted)
+ mid('Bosses drop new relics only. Collect all 72 to earn extra gold instead.',640,687,17,muted)
 }
 function lootWin(){
  box(0,0,1280,720,'#060c19ed')
@@ -2090,7 +2089,7 @@ function lootWin(){
  mid(j?'BONUS DRAW':'BOSS DROP',x+201,y+35,16,gold)
  dot(x+201,y+123,69,f+'22')
  gem(i,x+201,y+123+sin(t*.05+j)*4,135)
- mid(tiers[r]+' '+charms[k],x+201,y+224,28,f)
+ mid(tiers[r]+' '+itemName(i),x+201,y+224,22,f)
  mid(effectsOf(i),x+201,y+257,19,white)
  mid(dropNotes[j]||'Saved to inventory',x+201,y+298,16,muted)
  })
@@ -2461,8 +2460,12 @@ S.income??=0
 S.plating??=0
 const shopLimit=9
 const stock=['Katana','Armor','Gold find',...guns]
-const stockIcons=[0,4,14,1,2,3]
-const baseShot=(id,level)=>[10,9,83][id]+[3,3,23][id]*level
+let armPage=0
+const weaponIcons=[1,2,3,32,33,34],stockIcons=[0,4,14,...weaponIcons]
+const delays=[6,4,39,21,18,33]
+const gunTraits=['Instant beam','Rapid fire','Blast radius','5 pellets','Chain ×3','Pierces all']
+function atStore(i){return mode==='town'?npc===(i<3?2:3):mode==='smith'&&smithArms&&i>=3}
+const baseShot=(id,level)=>[10,9,83,16,34,90][id]+[3,3,23,5,10,26][id]*level
 const markShot=damage=>Math.max(1,Math.round(damage*.30))
 const gunDamage=(id,level)=>markShot(baseShot(id,level))
 const goldReward=base=>Math.round(base*(100+5*S.income+bonus(9))/100)
@@ -2481,7 +2484,7 @@ function stat(i,v){
 }
 let battleGold=0,spentAt=-Infinity
 function purchase(i,expected){
- if(mode!=='town'||!Number.isInteger(i)||i<0||i>=stock.length||npc!==(i<3?2:3))return
+ if(!atStore(i)||!Number.isInteger(i)||i<0||i>=stock.length)return
  let {level,cost,full,locked}=offer(i)
  if(t-spentAt<30||expected!==level||full||locked||S.coin<cost)return
  let next={...S,coin:S.coin-cost,level:S.level.slice()}
@@ -2496,24 +2499,25 @@ function purchase(i,expected){
  say(stock[i]+'   Lv '+(level+1)+'     •     −'+cost+' gold')
 }
 function shopEquip(i,id){
- if(mode!=="town"||!Number.isInteger(i)||i<0||i>=6||npc!==(i<3?2:3)||(i>0&&i<3)||offer(i).level!==id+1||id<0)return
+ if(!atStore(i)||!Number.isInteger(i)||i<0||i>=stock.length||(i>0&&i<3)||offer(i).level!==id+1||id<0)return
  if(i===0)S.kit[0]=id
  else S.kit[1]=S.gun=i-3
  save();sound(350,780);say((i===0?swords[id]:stock[i])+' equipped')
 }
 function shop(){
- let forge=npc===2
+ let forge=mode==='town'&&npc===2
+ if(!forge)for(let j=0;j<2;j++)button(255+j*133,416,126,37,j?'Specials':'Standard',()=>{armPage=j;buttons=[]},j===armPage)
  txt(forge?'FORGE   /   EQUIPMENT & GOLD':'ARMORY   /   MARK',54,444,19,white)
  txt('Hero Lv '+rank()+'     •     Shop limit Lv '+min(shopLimit,rank()+1)+'     •     One level per purchase',1226,444,16,muted,'right')
  for(let col=0;col<3;col++){
- let i=col+(forge?0:3),x=54+col*394,y=460
+ let i=col+(forge?0:3+armPage*3),x=54+col*394,y=460
  let {level,cost,locked,full}=offer(i),usable=i===0||i>=3
  let equipped=i===0?S.kit[0]===level-1:i>=3&&S.kit[1]===i-3
  frameBox(x,y,384,177,panels[0],equipped?ice:'#42516c')
  icon(stockIcons[i],x+45,y+40,67)
  txt(stock[i],x+90,y+31,22,white)
  txt('Lv '+level+' / 9',x+366,y+30,16,gold,'right')
- txt(stat(i,level),x+90,y+60,17,muted)
+ txt(stat(i,level)+(i>=3?'  •  '+gunTraits[i-3]:''),x+90,y+60,16,muted)
  for(let j=0;j<shopLimit;j++)box(x+17+j*39,y+80,35,4,j<level?gold:panels[2])
  txt(full?'Max level':'Next   '+stat(i,level+1),x+17,y+109,16,ice)
  let note=full?'Max level':locked?'Requires hero Lv '+level:S.coin<cost?'Need '+(cost-S.coin)+' more gold':null
@@ -2522,6 +2526,65 @@ function shop(){
  if(usable&&level&&!equipped)button(x+244,y+122,126,42,'Equip',()=>shopEquip(i,level-1))
  else mid(!level?'Unowned':usable?'Equipped':i===1&&S.kit[2]<0?'No armor':'Passive',x+307,y+149,16,equipped?ice:muted)
  }
+}
+const paints=['#ff9854','#ba91ff','#ffe278']
+function gunArt(i,flash){
+ const f=paints[i-3]
+ box(0,-8,37,16,ink);box(6,6,10,12,ink);box(3,-5,30,7,'#637086')
+ if(i===3){
+  for(let j=-1;j<=1;j++){box(25,7*j-4,32,8,ink);box(28,7*j-2,27,3,f)}
+  for(let j=0;j<3;j++)box(9+5*j,0,3,10,gold)
+ }else if(i===4){
+  for(let s of [-1,1])poly(f,15,0,37,s*16,61,s*12,40,s*8,29,0)
+  dot(43,0,9,f);dot(43,0,5,white)
+ }else{
+  box(24,-5,51,10,ink);box(28,-2,47,4,f);box(10,-14,27,7,ink);box(13,-13,19,3,f)
+  for(let j=0;j<4;j++)box(25+7*j,-9,4,18,'#cad3e6')
+ }
+ if(flash){dot(i===5?75:58,0,13,f+'80');dot(i===5?75:58,0,6,white)}
+}
+function altShot(i,from,first,list,pos,damage,now){
+ const paths=[],seen=new Set(),to=pos(first),angle=Math.atan2(to.y-from.y,to.x-from.x)
+ const point=(u,r)=>({x:from.x+cos(u)*r,y:from.y+sin(u)*r})
+ const ray=(u,range,pierce)=>{
+  let end=point(u,range),hits=[]
+  for(let e of list)if(e.hp>0){
+   let v=pos(e),x=v.x-from.x,y=v.y-from.y,d=x*cos(u)+y*sin(u)
+   if(d>=0&&d<=range&&abs(y*cos(u)-x*sin(u))<(e.b?43:24))hits.push([d,e])
+  }
+  for(let [d,e] of hits.sort((a,b)=>a[0]-b[0])){
+   damage(e,1)
+   if(!pierce){end=point(u,d);break}
+  }
+  paths.push([from,end])
+ }
+ if(i===3)for(let j=-2;j<=2;j++)ray(angle+j*.115,475,false)
+ if(i===5)ray(angle,1350,true)
+ if(i===4){
+  let e=first,start=from
+  for(let j=0;j<3&&e;j++){
+   let end=pos(e);paths.push([start,end]);seen.add(e);damage(e,1-j*.18);start=end
+   const dist=o=>hypot(pos(o).x-end.x,pos(o).y-end.y)
+   e=list.filter(o=>o.hp>0&&!seen.has(o)&&dist(o)<345).sort((a,b)=>dist(a)-dist(b))[0]
+  }
+ }
+ sound([190,1050,90][i-3],55,.14)
+ return {i,paths,at:now}
+}
+function drawArcs(b,now,project){
+ if(!b||now-b.at>=7)return
+ c.save();c.globalAlpha=1-(now-b.at)/7
+ for(let [from,to] of b.paths){
+  let [x,y]=project(from),[u,v]=project(to),f=paints[b.i-3],n=b.i===4?9:1
+  for(let k=1;k<=n;k++){
+   let dx=x+(u-x)/(n-k+1),dy=y+(v-y)/(n-k+1)+(k<n?sin(k*47+now)*11:0)
+   line(x,y,dx,dy,b.i===5?16:7,f+'70');line(x,y,dx,dy,b.i===5?6:2,f)
+   if(b.i!==3)line(x,y,dx,dy,1,white)
+   x=dx;y=dy
+  }
+  dot(u,v,5,white)
+ }
+ c.restore()
 }
 
 
@@ -2928,7 +2991,7 @@ function ashHit(e,d,source=ash.hero,weapon=null){
  a.combo=a.combo%3+1;a.chainTime=85
  let finisher=a.combo===3
  if(finisher)a.energy=min(100,a.energy+6)
- d=Math.ceil(d*(1+smithStat(source,0)/100)*(finisher?1.45:1)*(a.counter?1.35:1)*(S.ashRune===1?1.25:1)*(crit?1.8:1)*(1+(bonus(0)+(e.b?bonus(5):0))/100))
+ d=Math.ceil(d*(1+smithStat(source,0)/100)*(finisher?1.45:1)*(a.counter?1.35:1)*(S.ashRune===1?1.25:1)*(crit?1.8:1)*(1+(bonus(0)+(e.b?bonus(5):bonus(10)))/100))
  if(source===0&&weapon==='gun')d=markShot(d)
  if(source===0&&weapon==='blade')bladeDrain(a,a.cap,min(d,e.hp))
  e.hp-=d;e.flash=6;ashFx(e,finisher?ice:crit?gold:white,d+(finisher?' ×3':crit?'!':''))
@@ -2939,7 +3002,7 @@ function ashAttack(e){
  let a=ash,range=a.hero===2||a.gun&&a.hero===0?475:117
  if(!e||ashD(a,e)>range||a.attack)return
  a.face=sign(e.x-a.x)||1;a.attack=range>120?14:19;a.energy=min(100,a.energy+7)
- let dmg=25+rank()*4+(a.hero===0?(a.gun?max(0,S.level[0])*4:max(0,S.kit[0])*6):5)
+ let dmg=25+rank()*4+(a.hero===0?(a.gun?max(0,S.level[S.gun])*4:max(0,S.kit[0])*6):5)
  if(!a.hero&&a.gun){firePulse(e,dmg);return}
  if(range>120){ashFx(a,ice,'',0,e);ashHit(e,dmg*.76);sound(480,70,.1)}
  else{ashFx(a,a.hero?gold:ice,'',130);for(let f of ash.foes)if(ashD(a,f)<135)ashHit(f,dmg,a.hero,'blade');sound(640,70,.1)}
@@ -2951,6 +3014,10 @@ function ashKey(k){
  if(a.state){if(k==='Enter'){if(a.state==='Paused')a.state='';else ashStart()}return}
  if(k==='KeyL')return openPack()
  if(k==='KeyY')return openLoot()
+ if(k==='KeyR'&&!a.hero){
+ do{S.gun=(S.gun+1)%guns.length}while(S.level[S.gun]<0)
+ S.kit[1]=S.gun;a.gun=true;say(guns[S.gun]);save();return
+ }
  if(k==='KeyT'){S.ashAuto=!S.ashAuto;save();return}
  if(k==='Tab'){a.hero=(a.hero+1)%5;S.ashHero=a.hero;save();ashFx(a,ice,'',100);return}
  if(k==='KeyF'&&a.pots&&a.hp<a.cap){a.hp=min(a.cap,a.hp+a.cap*.48);a.pots--;ashFx(a,'#80ef98','Heal');sound(410,1080);return}
@@ -2980,7 +3047,7 @@ function ashKey(k){
  if(h===2)a.hp=min(a.cap,a.hp+a.cap*.24),ashFx(a,'#65ffb0','Renewal',125)
  if(h===3){blast(a,325,1,ice);for(let b of a.foes)if(ashD(a,b)<325)b.stun=b.b?30:95}
  if(h===4){for(let b of a.foes)if(!b.b&&ashD(a,b)<395){b.x=a.x+(b.x-a.x)*.18;b.y=a.y+(b.y-a.y)*.18}blast(a,175,1.1,'#c796fa')}
- }else if(!h){a.gun=!a.gun;a.cd[i]=18}
+ }else if(!h){if(S.kit[1]<0)return say("Equip a gun in the Field kit");a.gun=!a.gun;a.cd[i]=18}
  else if(h===1)a.shield=min(a.cap*.55,a.cap-a.hp+25)
  else if(h===3)a.inv=135
  else if(h===4){a.guardTime=220;a.shield=max(a.shield,a.cap*.35)}
@@ -3144,6 +3211,7 @@ function ashDraw(){
  if(!me){box(x-25,y-h-11,50,6,ink);box(x-24,y-h-10,48*b.hp/b.max,4,b.elite?gold:red)}
  else if(a.shield)ashRing(x,y-40,66,ice,3,'#6acaff22')
  }
+ drawArcs(a.arcs,a.time,o=>{let [x,y]=ashScreen(o);return [x,y-38]})
  if(a.beam){let [x,y]=ashScreen(a.beam.from),[u,v]=ashScreen(a.beam.to);pulseBeam(x,y-38,u,v-38,a.time-a.beam.at)}
  if(a.pet)for(let d of [-1,1]){
  let x=640+d*71,y=319+sin(t*.1)*6
@@ -3181,7 +3249,7 @@ function ashDraw(){
  if(a.counter||a.combo)mid(a.counter?'COUNTER   +35% damage':'Hit chain    '+a.combo+' / 3',640,583,17,a.counter?ice:gold)
  if(!a.hero){frameBox(21,531,234,54,ink,ice);txt('Sword lifesteal   5%',34,552,15,'#83f4ac');txt('Auto dodge <10%   '+(a.dodgeUsed?'Spent':'Ready'),34,573,15,a.dodgeUsed?muted:ice)}
  let h=a.hero
- let row=[['Tab',ashNames[h],16+h,0],['J',h===0?a.gun?'Pulse':'Slash':['','Claws','Bolt','Slice','Smash'][h],h===0?+a.gun:[0,6,13,0,10][h],a.attack],...ashSkills.map((n,i)=>[['1','2','Q'][i],n[h],[[13,6,23,8,10],[7,10,12,7,13],[1,11,28,9,11]][i][h],a.cd[i]]),['Space','Dodge',8,a.roll],['F','Heal ×'+a.pots,29,0]]
+ let row=[['Tab',ashNames[h],16+h,0],['J',h===0?a.gun?guns[S.gun]:'Slash':['','Claws','Bolt','Slice','Smash'][h],h===0?(a.gun?weaponIcons[S.gun]:0):[0,6,13,0,10][h],a.attack],...ashSkills.map((n,i)=>[['1','2','Q'][i],n[h],[[13,6,23,8,10],[7,10,12,7,13],[1,11,28,9,11]][i][h],a.cd[i]]),['Space','Dodge',8,a.roll],['F','Heal ×'+a.pots,29,0]]
  row.forEach(([key,name,id,cd],i)=>{
  let x=302+97*i,hot=zoneBtn(x,609,94,87,()=>key==='J'?ashAttack(ashNear()):ashKey(key==='1'||key==='2'?'Digit'+key:key.length===1?'Key'+key:key))
  box(x,609,94,87,hot?'#443640':'#1b1925');icon(id,x+47,641,51)
@@ -3243,12 +3311,25 @@ function drawAshPick(){
 function firePulse(e,dmg){
  const a=ash
  a.aim=Math.atan2((e.y-a.y)*.56,e.x-a.x);a.flash=3;a.attack=11
+ const i=S.gun
+ if(i){
+ a.attack=[11,7,55,30,25,46][i];S.shots++
+ if(i>=3){
+ a.arcs=altShot(i,{x:a.x,y:a.y},e,a.foes,o=>({x:o.x,y:o.y}),(o,f)=>ashHit(o,dmg*f*[0,0,0,.47,1.55,3.6][i],0,'gun'),a.time)
+ return
+ }
+ if(i===2){
+ for(let o of a.foes)if(ashD(o,e)<148)ashHit(o,dmg*3.45,0,'gun')
+ ashFx(e,gold,'',148);sound(190,55,.14);return
+ }
+ dmg*=.76;S.shots--
+ }
  a.beam={from:{x:a.x,y:a.y},to:{x:e.x,y:e.y},at:a.time}
  ashHit(e,dmg*.72,0,'gun');S.shots++;ashFx(e,ice,'',28);sound(1050,45,.1)
 }
 function drawPulseLaser(a){
  c.save();c.translate(640,296);c.rotate(a.aim);c.scale(1,cos(a.aim)<0?-1:1)
- laserRifle(a.flash>0);c.restore()
+ if(S.gun>=3)gunArt(S.gun,a.flash>0);else laserRifle(a.flash>0);c.restore()
 }
 function ashQuest(a){
  if(a.state==='Depth cleared')return {text:'The Ember Oath complete'}
@@ -3270,21 +3351,20 @@ function drawGuide(o){
 
 // The Ashfall smith upgrades each hero independently of the overworld forge.
 S.ashKit??=ashNames.map(()=>[null,null,null])
-let smithBack,smithHero
+let smithBack,smithHero,smithArms=false
 const smithStat=(h,i)=>S.ashKit[h][i]?.power||0
 const smithRanks=['Epic','Legendary','Mythic','Unique'],smithHues=['#cf97ff','#ffbd61','#ff708e','#70ffde']
 const smithStats=['damage','armor rating','skill recovery']
 function openSmith(){
  if(!['chooseAsh','ash'].includes(mode))return
- smithBack=mode;smithHero=mode==='ash'?ash.hero:S.ashHero??0
+ smithArms=false;smithBack=mode;smithHero=mode==='ash'?ash.hero:S.ashHero??0
  if(S.smith?.depth!==S.depth){
  let depth=S.depth
  S.smith={depth,stock:ashNames.map((hero,h)=>[0,1,2].map(i=>{
  let roll=Math.random(),tier=roll<.48?0:roll<.78?1:roll<.94?2:3
- let prefix=['Cinder','Moon','Storm','Frost','Dusk','Solar','Jade','Hollow'][floor(Math.random()*8)]
- let base=[['Edge','Talons','Staff','Knives','Hammer'][h],['Coat','Hide','Mantle','Veil','Plate'][h],['Crest','Fang','Bell','Lotus','Sigil'][h]][i]
+ let base=[['Night Splitter','Ronin Silk','Tempest Dial'],['Rift Claws','Alpha Pelt','Howling Moon'],['Dew Blossom','Orchid Wrap','Revival Bell'],['Twin Thorns','Raven Cloak','Mirage Pin'],['Fault Hammer','Citadel Core','Granite Oath']][h][i]
  let power=max(smithStat(h,i)+1,([8,3,4][i]+floor(depth*[1.5,.65,.8][i])+tier*[3,2,2][i]))
- return {name:prefix+' '+base,power,tier,price:48+depth*4+tier*13+i*5,sold:false}
+ return {name:base+' · '+depth,power,tier,price:48+depth*4+tier*13+i*5,sold:false}
  }))};save()
  }
  go('smith')
@@ -3309,6 +3389,12 @@ function drawSmith(){
  txt('Depth '+S.depth+'   /   New stock after each boss',66,112,18,muted)
  txt(S.coin+' gold',976,73,25,gold,'right')
  button(1010,32,207,54,'Back    Esc',()=>go(smithBack))
+ button(490,32,257,54,smithArms?'Hero gear':'Mark’s armory',()=>{smithArms=!smithArms;armPage=1;buttons=[]},smithArms)
+ if(smithArms){
+ ser('Mark’s armory',640,227,39,white,'center')
+ mid('Equip a gun, then press Q to switch or R to cycle owned guns.',640,292,21,ice)
+ shop();return
+ }
  ashNames.forEach((name,j)=>button(64+j*232,151,222,52,(j+1)+'   '+name,()=>{smithHero=j;buttons=[]},j===h))
  S.smith.stock[h].forEach((item,i)=>{
  let x=64+i*390,u=x+186,f=smithHues[item.tier],old=S.ashKit[h][i],gain=item.power-smithStat(h,i)
@@ -3366,7 +3452,17 @@ function bossVolley(a,b,fury){
 
 // Open World and Team Arena share a party. Ashfall has its own profile.
 let canUndoWorld=false
+function retireGear(data){
+ if(data.gearSet===2)return data
+ while(data.level.length<guns.length)data.level.push(-1)
+ data.gearSet=2;data.drops=Array(72).fill(0);data.worn=Array(12).fill(-1)
+ data.spares=Array(20).fill(-1);data.kit[2]=0;data.plating=0
+ delete data.lastDrop;delete data.smith
+ if(data.ashKit)data.ashKit=ashNames.map(()=>[null,null,null])
+ return data
+}
 function selectWorld(data){
+ retireGear(data)
  if(!worldProfile)ashProfile=S
  worldProfile=S=data;saveSlot='world'
  pick=S.lastDrop??0;town=regional=sector(S.pos);board=town
@@ -3375,7 +3471,7 @@ function freshWorld(){
  return {
  ...JSON.parse(starterData),music:S.music,trained:false,xp:0,kit:[0,0,0,2,3],
  bossWins:0,clears:[],visits:[0],relics:[],pos:hamlet(0),hunts:[false,false],
- drops:Array(60).fill(0),worn:Array(10).fill(-1),spares:Array(20).fill(-1),
+ drops:Array(72).fill(0),worn:Array(12).fill(-1),spares:Array(20).fill(-1),
  income:0,plating:0,solved:[]}
 }
 function freshAsh(){
@@ -3389,6 +3485,7 @@ function restartAll(restore=false){
  old={world:S,ash:worldProfile?ashProfile:S}
  next=restore?JSON.parse(localStorage.samraiWardensAllBackup):{world:freshWorld(),ash:freshAsh()}
  if(!next?.world?.kit||!next?.ash?.ashKit)throw Error('Missing backup')
+ retireGear(next.world);retireGear(next.ash)
  const encoded=JSON.stringify(next),backup=JSON.stringify(old)
  // Store both campaigns in one write, leaving the old pair recoverable.
  localStorage.samraiWardensAllBackup=backup
@@ -3417,7 +3514,7 @@ function restartWorld(restore=false){
  const data=restore?JSON.parse(localStorage.samraiWardensWorldBackup):freshWorld()
  if(!data||!Array.isArray(data.drops))throw Error('No save')
  localStorage.samraiWardensWorldBackup=JSON.stringify(S)
- writeProfile(data)
+ writeProfile(retireGear(data))
  canUndoWorld=true;selectWorld(data)
  }catch{return say('Could not save. Your active game is unchanged.')}
  for(let camp of patrols)camp.ready=0
@@ -3442,7 +3539,12 @@ selectWorld(worldProfile)
 try{
  if(localStorage.samraiWardens){
  let pair=JSON.parse(localStorage.samraiWardens)
- worldProfile=pair.world;ashProfile=pair.ash;selectWorld(pair.world)
+ let legacy=pair.world.gearSet!==2||pair.ash.gearSet!==2
+ worldProfile=retireGear(pair.world);ashProfile=retireGear(pair.ash);selectWorld(pair.world)
+ if(legacy){
+ localStorage.samraiWardensPreRelics??=localStorage.samraiWardens
+ localStorage.samraiWardens=JSON.stringify(pair)
+ }
  }
  canUndoWorld=!!localStorage.samraiWardensWorldBackup
  canUndoAll=!!localStorage.samraiWardensAllBackup
