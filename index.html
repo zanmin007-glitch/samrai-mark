@@ -286,7 +286,7 @@ const places=['Crossing','Temple','Ramparts','Summit','Citadel']
 const folks='Rin Ken Aya Jun Sora Mio Tao Rei Nao Kira Ren Aki Yui Riku Hana Kaito Iro Gen Emi Kai Yuna Haru Sumi Jin Yu Nori Mei Taro Kaede Sho Ume Daichi Nami Haku Ao Yuri Sol Reiha Yori Eiko'.split(' ')
 const skills=['Air jump','Quick dash','Soul leech','Piercing rounds','Iron skin','Long blade','Rapid fire','Phoenix']
 const effects=['Jump again in the air','Dash recovers faster','Boss hits heal 8 HP every 3s','Bullets pierce foes','Take 30% less damage','Increase sword reach','Shoot 25% faster','Revive once per arena']
-const guns=['Pulse laser','Rapid laser','RPG','Ember Scatter','Volt Weaver','Dawn Lance'],swords=['Reed','Gale','Lotus','Tiger','Moon','Tempest','Dawn','Dragon','Starfall']
+const guns=['Redline Rifle','Rapid laser','RPG','Ember Scatter','Volt Weaver','Dawn Lance'],swords=['Reed','Gale','Lotus','Tiger','Moon','Tempest','Dawn','Dragon','Starfall']
 let S={won:0,coin:90,blade:0,level:[0,-1,-1,-1,-1,-1],gearSet:2,gun:0,shoot:false,tasks:{},kills:0,cuts:0,zips:0,dashes:0,shots:0}
 // Keep the Wardens release separate from every earlier save and backup.
 let saveSlot='world',worldProfile=null,ashProfile=null
@@ -461,18 +461,10 @@ function attack(){if(p.leap||p.roll||p.hook)return;if(summoner)return bolt(p.x,p
  return
  }
  if(i===0){
- const x=p.x,y=p.y-(p.slide?25:50),dx=e.x-x,dy=e.y-(e.b?65:31)-y
- p.aim=Math.atan2(dy,dx)
- const ux=cos(p.aim),uy=sin(p.aim)
- const primary=hypot(dx,dy);let length=primary
- for(let foe of enemies){
-  let fx=foe.x-x,fy=foe.y-(foe.b?65:31)-y,along=fx*ux+fy*uy
-  if(foe!==e&&(!has(3)||along<=primary||along>2464||abs(fx*uy-fy*ux)>(foe.b?45:25)))continue
-  hit(foe,baseShot(0,l),'shots',false)
-  length=max(length,along)
- }
- p.beam={x,y,u:x+ux*length,v:y+uy*length,at:frame}
- sound(1050,45,.1);return
+ let aim=sightAngle(p,e)
+ p.aim=aim;p.fired=frame
+ bullets.push({x:p.x,y:p.y-(p.slide?25:50),zan:false,dx:39*cos(aim),dy:39*sin(aim),d:baseShot(0,l),i:0,l:65,seen:new Set()})
+ sound(190,45,.09);return
  }
  bullets.push({x:p.x,y:p.y-(p.slide?16:36),zan:tank,dx:cos(a)*v,dy:sin(a)*v,d:baseShot(i,l),i,l:112,seen:new Set()})
  sound([190,1050,90][i],45,.1,'square')
@@ -598,7 +590,7 @@ function tick(){
  const g=summonGuard(stage,p.x<640?1150:130)
  say(foes[stage]+' summons '+g.guardType.name)
  }
- frame++;wolfTick();if(p.soulCD)p.soulCD--;if(p.drainCD)p.drainCD--;if(p.rollCD)p.rollCD--;if(p.glow)p.glow--;if(!practice)regen();if(drainTime)drainTime--;if(!practice){team();buffs();companions();abilities();for(let a of allies)stride(a,a.x-(a.prevX??a.x),6)}else{if(abs(p.x-134)>35&&(keys.KeyA||keys.KeyD||keys.ArrowLeft||keys.ArrowRight))advance(0);if(boss.flash)boss.flash--}
+ frame++;stepRounds(p);wolfTick();if(p.soulCD)p.soulCD--;if(p.drainCD)p.drainCD--;if(p.rollCD)p.rollCD--;if(p.glow)p.glow--;if(!practice)regen();if(drainTime)drainTime--;if(!practice){team();buffs();companions();abilities();for(let a of allies)stride(a,a.x-(a.prevX??a.x),6)}else{if(abs(p.x-134)>35&&(keys.KeyA||keys.KeyD||keys.ArrowLeft||keys.ArrowRight))advance(0);if(boss.flash)boss.flash--}
  if(slam)slam--;if(quake)quake--
  if(repair)repair--;else if(frame%6===0)armor[heroIndex()]=min(protection(tank),armor[heroIndex()]+1)
  if(tank&&p.ground&&(keys.KeyS||keys.ArrowDown)&&!p.dash){crouch=min(120,crouch+1);p.vx=0;dirStop()}
@@ -675,9 +667,9 @@ function mark(){
  if(p.roll||p.dash||p.swing>9){c.save();c.globalAlpha*=.26;sprite(+tank,k,p.x-p.face*34,p.y,h,p.face);c.restore()}
  sprite(+tank,k,p.x,p.y-(k===0?1.5*sin(frame*.085):0),h,p.face,p.inv>50)
  if(tank){if(p.swing>6)streak(p.x+p.face*86,p.y-59,p.face,.51,gold,(12-p.swing)/7)}else if(S.shoot){
- c.save();c.translate(p.x,p.y-(p.slide?25:h*.48));c.rotate(S.gun===0&&frame-(p.beam?.at??-50)>10?(p.face<0?pi:0):p.aim)
+ c.save();c.translate(p.x,p.y-(p.slide?25:h*.48));let gunAngle=S.gun===0?sightAngle(p,rifleLock(p)):p.aim;c.rotate(gunAngle)
  if(S.gun>=3){c.scale(1,cos(p.aim)<0?-1:1);gunArt(S.gun,p.cd>delays[S.gun]*(has(6)?.75:1)-3)}
- else if(S.gun===0){c.scale(1,cos(p.aim)<0?-1:1);laserRifle(frame-(p.beam?.at??-50)<3)}
+ else if(S.gun===0){c.scale(1,cos(gunAngle)<0?-1:1);redlineArt(frame-(p.fired??-50)<3)}
  else{
  box(10,-6,51,12,ink);box(12,-5,47,4,S.gun===1?ice:gold)
  if(p.cd>[3,1,26][S.gun])poly(gold,60,-9,96,0,60,8)}
@@ -719,9 +711,10 @@ function arena(){
  let x=origin+side*i*44,y=620-(36+abs(sin(i*33))*110)*sin(pi*quake/33)
  poly(gold,x-25,622,x+side*19,y,x+24,622);poly('#483338',x-18,623,x+side*18,y+12,x+21,623);line(x,y+20,x+11,620,3,red)}}
  drawArcs(p.arcs,frame,o=>[o.x,o.y])
- if(p.beam){let b=p.beam;pulseBeam(b.x,b.y,b.u,b.v,frame-b.at)}
+
  enemies.forEach(demon);drawTeam();c.globalAlpha=veil?.3:1;mark();c.globalAlpha=1;wolfFX()
- for(let b of bullets){if(b.star){if(!b.wait){c.save();c.translate(b.x,b.y);c.rotate(t*.5);poly(ice,0,-15,4,-3,15,0,3,4,0,15,-4,3,-15,0,-3,-4);dot(0,0,3,ink);c.restore()}continue}if(b.magic){dot(b.x,b.y,12,"#ff9afa66");dot(b.x,b.y,7,"#f292ff");dot(b.x,b.y,4,white)}else if(b.bad){dot(b.x,b.y,12,b.ward?'#bb5aff':stage>=40?accent[bossArt(stage)]:red);dot(b.x,b.y,6,paper)}else line(b.x,b.y,b.x-b.dx*(b.i===1?2:1),b.y-b.dy*(b.i===1?2:1),[4,5,11][b.i],[gold,ice,red][b.i])}
+ rifleFX(p)
+ for(let b of bullets){if(b.i===0){drawRound(b.x,b.y,b.dx,b.dy,false);continue}if(b.star){if(!b.wait){c.save();c.translate(b.x,b.y);c.rotate(t*.5);poly(ice,0,-15,4,-3,15,0,3,4,0,15,-4,3,-15,0,-3,-4);dot(0,0,3,ink);c.restore()}continue}if(b.magic){dot(b.x,b.y,12,"#ff9afa66");dot(b.x,b.y,7,"#f292ff");dot(b.x,b.y,4,white)}else if(b.bad){dot(b.x,b.y,12,b.ward?'#bb5aff':stage>=40?accent[bossArt(stage)]:red);dot(b.x,b.y,6,paper)}else line(b.x,b.y,b.x-b.dx*(b.i===1?2:1),b.y-b.dy*(b.i===1?2:1),[4,5,11][b.i],[gold,ice,red][b.i])}
  for(let s of sparks)line(s.x,s.y,s.x-s.dx,s.y-s.dy,3,s.f)
  c.restore()
  if(roaming){navigation();return}
@@ -760,7 +753,7 @@ function menus(){
  let rows=[['A / D','Run left or right'],['SPACE','Jump • jump again beside a wall'],['S / ↓','Slide or drop through platforms'],['S + SPACE','Launch a running slide jump'],['SHIFT','Dash through the nearest foe'],['E','Grapple to a nearby hook point'],['J / CLICK','Hold to attack the nearest enemy'],['Q','Mark • Switch sword and gun'],['R','Mark • Cycle purchased guns'],['Z / N','Dodge / talk to a road guide'],['M / P','World map / choose a boss on road'],['ESC','Pause or return']]
  rows.forEach(([k,v],i)=>{let x=67+592*floor(i/6),y=183+i%6*72;txt(k,x,y,18,gold);txt(v,x+143,y,19);box(x,y+22,543,1,'#41404c')})
  mid('Tab   Mark / Zan / Aya     •     Aya   K Summon foxes     •     Arena   H Health pack     •     F Revive',640,583,18,ice)
- txt('T   Order allies to attack or follow',674,641,19,gold);mid('Zan   Q  Warwolf     R  Pounce     V  Blood claw • 50% life steal     G  Slam     B  Shield',640,699,17,white)
+ txt('Mark   G   Rifle rockets',355,641,19,gold);txt('T   Order allies to attack or follow',674,641,19,gold);mid('Zan   Q  Warwolf     R  Pounce     V  Blood claw • 50% life steal     G  Slam     B  Shield',640,699,17,white)
  button(65,608,260,54,mute?'SOUND OFF':'SOUND ON',()=>{mute=!mute;sound(210,640)})
  button(349,608,282,54,'FULLSCREEN',()=>document.fullscreenElement?document.exitFullscreen():cv.requestFullscreen?.())
  }
@@ -835,7 +828,7 @@ function press(k){
  if(k==='Tab'){switchHero();advance(6);if(tank&&!practice)say('Zan   •   R Pounce    V Steal 50%    Q Warwolf');if(summoner)say('Aya   •   K   Summon twin foxes')}
  if(!practice&&k==='KeyC')support(6);if(!practice&&k==='KeyX')support(7)
  if(k==='KeyT')orderTeam()
- if(k==='KeyG')smash()
+ if(k==='KeyG'){if(tank)smash();else fireVolley(p)}
  if(k==='KeyB')fortress()
  if(k==='KeyK')shuriken()
  if(k==='KeyH'&&match)dropKit()
@@ -859,7 +852,7 @@ function draw(now){
  buttons=[];box(0,0,1280,720,ink)
  if(mode==='resetAll')resetAllPanel();else if(mode==='resetWorld')resetPanel();else if(mode==='smith')drawSmith();else if(mode==='chooseAsh')drawAshPick();else if(mode==='ash')ashDraw();else if(mode==='shrine')drawShrine();else if(mode==='talk')dialogue();else if(mode==='loot')lootGrid();else if(mode==='lobby')lobby();else if(mode==='result')result();else if(mode==='atlas'||mode==='portals')atlas();else if(mode==='hunts')hunts();else if(mode==='gear')inventory();else if(mode==='grid')grid();else if(mode==='studio')gallery();else if(mode==='title')title();else if(mode==='town')townScreen();else if(mode==='fight')arena();else menus()
  if(mode==="fight"){
- trailHUD();wolfHUD()
+ trailHUD();wolfHUD();volleyButton(p,18,practice?212:roaming?191:390)
  if(!practice&&!match)button(182,roaming?155:315,150,32,'L   Field kit',()=>openPack())
  if(roaming)button(1000,365,258,40,'I   Puzzle shrine'+('   '+shrineCount(regional)+'/4'),openShrine)
  if(roaming)button(1000,241,258,40,'O   Quests',()=>openPack(3))
@@ -894,7 +887,7 @@ function leaveDojo(){
 }
 function guide(){
  box(0,0,1280,132,ink);txt('HOOK DOJO',38,43,22,gold);txt('Step '+min(lesson+1,7)+' / 7',38,83,18,paper)
- txt(steps[lesson],225,56,22);txt(['Move away from the start.','Jump toward a ledge.','Face a nearby platform to target its hook.','Space releases the hook early.','Mark switches to his pulse laser.','Keep firing until a shot connects.','Switch heroes to finish.',''][lesson],225,95,16,ice)
+ txt(steps[lesson],225,56,22);txt(['Move away from the start.','Jump toward a ledge.','Face a nearby platform to target its hook.','Space releases the hook early.','Mark switches to his auto-aim rifle.','Keep firing until a shot connects.','Switch heroes to finish.',''][lesson],225,95,16,ice)
  if(lesson<7){frameBox(1040,35,182,60,panels[1],ice);mid(['A  /  D','SPACE','E','SHIFT','Q','J','TAB'][lesson],1131,73,25,ice)}else button(1035,38,209,52,'WORLD   /   ENTER',leaveDojo,true)
 }
 function label(j,id){
@@ -1789,12 +1782,12 @@ function wolfHUD(){
 ;
 
 const panels=['#101928','#192639','#233550'],white='#f6f6f2',muted='#a7b9ce'
-const items=['Katana','Pulse laser','Rapid laser','Rocket launcher','Koi Mail','Oni Shell','Gauntlet','Shuriken','Dash','Cloak','Ground slam','Barrier','Heal','Shockwave','Coins','Hook','Scout','Hunter','Smith','Gunsmith','Scout','Hunter','Smith','Gunsmith','Town','Gate','Shrine','Escort cart','Sun shard','Health pack','Cover','Treasure']
+const items=['Katana','Redline Rifle','Rapid laser','Rocket launcher','Koi Mail','Oni Shell','Gauntlet','Shuriken','Dash','Cloak','Ground slam','Barrier','Heal','Shockwave','Coins','Hook','Scout','Hunter','Smith','Gunsmith','Scout','Hunter','Smith','Gunsmith','Town','Gate','Shrine','Escort cart','Sun shard','Health pack','Cover','Treasure']
 const icons=['gear','objects'].map(n=>{let pic=new Image();pic.src=embedded[n];return pic})
 function icon(id,x,y,size){
  if(id>=32){c.save();c.translate(x,y);c.rotate(-.45);c.scale(size/85,size/85);c.translate(-28,0);gunArt(id-29,false);c.restore();return}
  if(id===1){
- c.save();c.translate(x,y);c.rotate(-.48);c.scale(size/76,size/76);c.translate(-27,0);laserRifle();c.restore();return
+ c.save();c.translate(x,y);c.rotate(-.48);c.scale(size/76,size/76);c.translate(-27,0);redlineArt();c.restore();return
  }
  let im=icons[floor(id/16)];if(!im?.naturalWidth)return
  let a=im.naturalWidth/4,b=im.naturalHeight/4
@@ -1835,7 +1828,7 @@ function heroHUD(){
 function tray(){
  box(0,634,1280,86,'#090f1d')
  let weapon=tank?6:S.shoot?weaponIcons[S.gun]:S.kit[0]<0?6:0
- let skillsNow=[[weapon,'J',tank?'Claws':S.shoot?S.gun===0?'Pulse':'Fire':S.kit[0]<0?'Punch':'Slash',p.cd,tank?22:S.shoot?Math.ceil(delays[S.gun]*(has(6)?.75:1)):13],[8,'Shift',tank?'Charge':'Dash',p.rest,Math.round((has(1)?32:48)*(1-bonus(2)/100))],[15,'E','Hook',0,1],...(tank?[[13,'K','Wave',waveCD,270],[10,'G','Slam',slam,105],[11,'B','Shield',0,1]]:[[7,'K','Stars',stars,65],[9,'V','Cloak',fadeCD,840],[S.shoot?(S.kit[0]<0?6:0):S.kit[1]<0?1:weaponIcons[S.gun],'Q','Switch',0,1]])]
+ let skillsNow=[[weapon,'J',tank?'Claws':S.shoot?S.gun===0?'Rifle':'Fire':S.kit[0]<0?'Punch':'Slash',p.cd,tank?22:S.shoot?Math.ceil(delays[S.gun]*(has(6)?.75:1)):13],[8,'Shift',tank?'Charge':'Dash',p.rest,Math.round((has(1)?32:48)*(1-bonus(2)/100))],[15,'E','Hook',0,1],...(tank?[[13,'K','Wave',waveCD,270],[10,'G','Slam',slam,105],[11,'B','Shield',0,1]]:[[7,'K','Stars',stars,65],[9,'V','Cloak',fadeCD,840],[S.shoot?(S.kit[0]<0?6:0):S.kit[1]<0?1:weaponIcons[S.gun],'Q','Switch',0,1]])]
  if(summoner)skillsNow=[[7,'J','Bolt',p.cd,16],skillsNow[1],skillsNow[2],[16,'K',packTime?'Foxes '+Math.ceil(packTime/60):'Summon',packCD,900],[12,'C','Heal',healCd,480],[11,'X','Ward',wardCd,720]]
  skillsNow.forEach(([id,key,n,cd,maxCD],i)=>{
  let x=14+i*133,y=641,hot=zoneBtn(x,y,125,70,()=>{if(i===0){keys.Mouse=1;cinema=0;if(!p.cd&&!p.dash)attack()}else press(key==='Shift'?'ShiftLeft':'Key'+key)})
@@ -1918,24 +1911,111 @@ function mainMenu(){
  txt(xpText(),123,687,14,muted);icon(14,416,654,46);txt(''+S.coin,444,662,20,gold)
 }
 
-function laserRifle(firing=false){
- box(-6,-7,50,15,ink);box(-4,-5,39,10,'#52647a')
- box(6,6,9,11,ink);box(8,7,5,8,'#4d6886')
- box(10,-12,19,6,ink);box(12,-11,14,3,'#90dbff')
- box(31,-4,30,8,'#063851');box(34,-2,28,4,'#43fcff')
- for(let side of [-1,1]){
-  box(24,side*7-3,35,6,ink);box(26,side*7-2,31,3,'#becee3')
+function redlineArt(firing=false){
+ c.save()
+ if(firing)c.translate(-3,-1)
+ poly(ink,-11,-8,7,-5,9,6,-11,13)
+ poly('#68768c',-8,-5,6,-3,6,2,-8,8)
+ box(6,-8,39,17,ink);box(8,-6,33,8,'#8492a1');box(8,-4,19,7,'#3c4655')
+ for(let n=0;n<4;n++)box(28+n*4,-4,2,5,ink)
+ box(8,7,6,10,ink);poly(ink,18,6,27,6,31,17,21,20)
+ box(41,-3,21,6,ink);box(43,-2,16,2,'#afbec6');box(58,-5,7,10,ink)
+ box(30,5,22,7,ink);box(32,7,18,2,'#da934c')
+ box(12,-16,13,9,ink);box(14,-14,9,6,'#622133')
+ dot(20,-11,3,'#ff233b');dot(20,-11,1,white)
+ if(firing){gleam(66,0,40,'#ff9a31',1);poly('#ffe48e',64,-6,93,0,64,6);dot(67,0,4,white)}
+ c.restore()
+}
+function redSight(x,y){
+ c.save();c.translate(x,y)
+ for(let [f,w] of [['#150712',3],['#ff4857',1.5]]){
+ c.strokeStyle=f;c.lineWidth=w
+ for(let j=0;j<4;j++){c.rotate(pi/2);c.beginPath();c.arc(0,0,13,.26,1.31);c.stroke();line(11,0,17,0,w,f)}
  }
- for(let j=0;j<4;j++)box(4+j*5,-3,3,6,ice)
- dot(61,0,4,white)
- if(firing){dot(61,0,16,'#3affff55');dot(61,0,7,ice);dot(61,0,4,white)}
+ dot(0,0,5,'#30081b');dot(0,0,3.6,'#ff1b2b');dot(0,0,1.2,white);c.restore()
+}
+const volleyTime=480
+function rifleOn(a){
+ return S.gun===0&&S.kit[1]===0&&(a===ash?a.hero===0&&a.gun:!tank&&!summoner&&S.shoot)
+}
+function rifleLock(a){
+ if(!rifleOn(a))return
+ if(a===ash){
+ let e=a.target?.hp>0?a.target:ashNear()
+ return e&&ashD(a,e)<=475?e:null
+ }
+ return target()
+}
+function sightAngle(a,e){
+ if(!e)return a.face<0?pi:0
+ return Math.atan2(a===ash?(e.y-a.y)*.56:e.y-(e.b?65:31)-a.y+(a.slide?25:50),e.x-a.x)
+}
+function fireVolley(a){
+ if(!rifleOn(a)||a.volleyCD||a.roll||a.dash||a.hook)return
+ const e=rifleLock(a)
+ if(!e)return say('Move closer to a target')
+ a.volleyCD=volleyTime
+ const side=sign(e.x-a.x)||a.face
+ for(let j=-1;j<=1;j++)(a.rounds??=[]).push({x:a.x,y:a===ash?a.y:a.y-(a.slide?25:50),dx:side*9,dy:j*8-6,age:0,e,rocket:true,power:a===ash?(25+rank()*4+S.level[0]*4)*1.85:baseShot(0,S.level[0])*4})
+ sound(90,45,.16)
+}
+function stepRounds(a){
+ if(a.volleyCD)a.volleyCD--
+ if(!a.rounds?.length)return
+ const dungeon=a===ash,list=dungeon?a.foes:enemies
+ a.rounds=a.rounds.filter(b=>{
+ if(++b.age>110)return false
+ if(b.e.hp<=0||!list.includes(b.e))b.e=dungeon?ashNear():target()
+ if(!b.e)return false
+ const height=e=>dungeon?e.y:e.y-(e.b?65:31)
+ let dx=b.e.x-b.x,dy=height(b.e)-b.y,d=hypot(dx,dy),v=b.rocket?min(25,12+b.age):43
+ if(d>v){
+ if(!b.rocket||b.age>6){b.dx=dx*v/d;b.dy=dy*v/d}
+ b.x+=b.dx;b.y+=b.dy;return true
+ }
+ if(b.rocket){
+ for(let o of list)if(o.hp>0&&hypot(o.x-b.e.x,height(o)-height(b.e))<145){
+ if(dungeon)ashHit(o,b.power,0,'gun');else hit(o,b.power,'shots',false)
+ }
+ if(dungeon){ashFx(b.e,'#ff8b2a','',145);S.shots++}
+ else{burst(b.e.x,height(b.e),'#ff942e',35);shake=5}
+ sound(155,24,.18)
+ }else{ashHit(b.e,b.power,0,'gun');ashFx(b.e,gold,'',21)}
+ return false
+ })
+}
+function drawRound(x,y,dx,dy,rocket){
+ c.save();c.translate(x,y);c.rotate(Math.atan2(dy,dx))
+ if(rocket){
+ softLight(-17,0,32,10,'#ff8122',.86)
+ poly('#ff972d',-10,-4,-31+4*sin(t),0,-10,4);box(-13,-2,9,4,white)
+ box(-9,-5,17,10,ink);box(-7,-3,13,6,'#b6c7d6')
+ poly(red,6,-5,14,0,6,5);box(-5,-5,3,10,red)
+ }else{box(-11,-1,10,2,'#ffbe516e');box(-5,-2,8,4,'#e69935');dot(3,0,2,white)}
+ c.restore()
+}
+function rifleFX(a){
+ const dungeon=a===ash
+ for(let b of a.rounds||[]){
+ let [x,y]=dungeon?ashScreen(b):[b.x,b.y]
+ drawRound(x,y-(dungeon?38:0),b.dx,b.dy*(dungeon?.56:1),b.rocket)
+ }
+ const e=rifleLock(a)
+ if(!e)return
+ let [x,y]=dungeon?ashScreen(e):[e.x,e.y]
+ redSight(x,y-(dungeon?38:e.b?65:31))
+}
+function volleyButton(a,x,y){
+ if(!rifleOn(a))return
+ const cd=a.volleyCD||0,hot=zoneBtn(x,y,166,36,()=>fireVolley(a))
+ frameBox(x,y,166,36,hot?'#612636':'#131b2a',cd?'#586677':'#ff8458')
+ mid('G   Rockets  '+(cd?Math.ceil(cd/60)+'s':'◆'),x+83,y+23,16,cd?muted:gold)
+ meter(x+5,y+31,156,2,1-cd/volleyTime,'#ff7951')
 }
 function pulseBeam(x,y,u,v,age){
  if(age>=5)return
  c.save();c.globalAlpha=1-age/5
- gleam(x,y,67,ice,.93);gleam(u,v,94,ice,.85)
- line(x,y,u,v,14,'#0bbdff55');line(x,y,u,v,6,'#00eaff');line(x,y,u,v,2,white)
- dot(u,v,10,'#55faff88');dot(u,v,5,white);c.restore()
+ line(x,y,u,v,9,'#0bbdff55');line(x,y,u,v,3,ice);line(x,y,u,v,1,white);c.restore()
 }
 
 
@@ -2481,7 +2561,7 @@ const stock=['Katana','Armor','Gold find',...guns]
 let armPage=0
 const weaponIcons=[1,2,3,32,33,34],stockIcons=[0,4,14,...weaponIcons]
 const delays=[6,4,39,21,18,33]
-const gunTraits=['Instant beam','Rapid fire','Blast radius','5 pellets','Chain ×3','Pierces all']
+const gunTraits=['Auto aim • G rockets','Rapid fire','Blast radius','5 pellets','Chain ×3','Pierces all']
 function atStore(i){return mode==='town'?npc===(i<3?2:3):mode==='smith'&&smithArms&&i>=3}
 const baseShot=(id,level)=>[10,9,83,16,34,90][id]+[3,3,23,5,10,26][id]*level
 const markShot=damage=>Math.max(1,Math.round(damage*.30))
@@ -3106,7 +3186,7 @@ let ash
 S.depth??=1
 S.ashRune??=0
 const ashNames=['Mark','Zan the Great','Aya','Mika','Atlas'],ashIds=[0,1,6,2,7],ashD=(a,b)=>hypot(a.x-b.x,a.y-b.y)
-const ashSkills=[['Blade storm','Warwolf','Spirit foxes','Shadow dash','Hammerfall'],['Shuriken','Earthsplitter','Renewal','Frost blades','Gravity well'],['Laser / sword','Blood shield','Star burst','Vanish','Iron guard']]
+const ashSkills=[['Blade storm','Warwolf','Spirit foxes','Shadow dash','Hammerfall'],['Shuriken','Earthsplitter','Renewal','Frost blades','Gravity well'],['Gun / sword','Blood shield','Star burst','Vanish','Iron guard']]
 const ashCost=[35,20,0],ashTimes=[210,140,300]
 function ashStart(){
  roaming=false;practice=false;match=null;go('ash')
@@ -3163,7 +3243,7 @@ function ashAttack(e){
  if(!e||ashD(a,e)>range||a.attack)return
  a.face=sign(e.x-a.x)||1;a.attack=range>120?14:19;a.energy=min(100,a.energy+7)
  let dmg=25+rank()*4+(a.hero===0?(a.gun?max(0,S.level[S.gun])*4:max(0,S.kit[0])*6):5)
- if(!a.hero&&a.gun){firePulse(e,dmg);return}
+ if(!a.hero&&a.gun){fireFirearm(e,dmg);return}
  if(range>120){ashFx(a,ice,'',0,e);ashHit(e,dmg*.76);sound(480,70,.1)}
  else{ashFx(a,a.hero?gold:ice,'',130);for(let f of ash.foes)if(ashD(a,f)<135)ashHit(f,dmg,a.hero,'blade');sound(640,70,.1)}
 }
@@ -3172,6 +3252,7 @@ function ashKey(k){
  let a=ash
  if(k==='Escape'){if(a.state&&a.state!=='Paused')return go('title');a.state=a.state?'':'Paused';return}
  if(a.state){if(k==='Enter'){if(a.state==='Paused')a.state='';else ashStart()}return}
+ if(k==='KeyG')return fireVolley(a)
  if(k==='KeyL')return openPack()
  if(k==='KeyY')return openLoot()
  if(k==='KeyR'&&!a.hero){
@@ -3223,7 +3304,7 @@ function ashTick(){
  let a=ash;if(a.state)return
  if(a.counter)a.counter--
  if(a.chainTime&&!--a.chainTime)a.combo=0
- a.time++;a.energy=min(100,a.energy+.12)
+ a.time++;stepRounds(a);a.energy=min(100,a.energy+.12)
  for(let k of ['inv','attack','roll','pet','petCD','flash','guardTime'])if(a[k])a[k]--
  a.cd=a.cd.map(n=>max(n-1-smithStat(a.hero,2)/100,0));a.fx=a.fx.filter(o=>--o.life>0)
  let dx=(keys.KeyD||0)-(keys.KeyA||0),dy=(keys.KeyS||0)-(keys.KeyW||0)
@@ -3369,11 +3450,12 @@ function ashDraw(){
  guardSprite(a.guardType,pose,x,y,h,b.face,!!b.flash)
  if(b.elite){box(x-75,y-h-35,150,21,ink);mid(a.guardType.name,x,y-h-19,14,a.guardType.color)}
  }
- if(me&&a.hero===0&&a.gun)drawPulseLaser(a)
+ if(me&&a.hero===0&&a.gun)drawFirearm(a)
  if(me&&a.hero===3&&a.inv)ashRing(x,y,55,ice)
  if(!me){box(x-25,y-h-11,50,6,ink);box(x-24,y-h-10,48*b.hp/b.max,4,b.elite?gold:red)}
  else if(a.shield)ashRing(x,y-40,66,ice,3,'#6acaff22')
  }
+ rifleFX(a)
  drawArcs(a.arcs,a.time,o=>{let [x,y]=ashScreen(o);return [x,y-38]})
  if(a.beam){let [x,y]=ashScreen(a.beam.from),[u,v]=ashScreen(a.beam.to);pulseBeam(x,y-38,u,v-38,a.time-a.beam.at)}
  if(a.pet)for(let d of [-1,1]){
@@ -3420,6 +3502,7 @@ function ashDraw(){
  if(cd>20){box(x,609,94,57,'#090c1abe');mid(Math.ceil(cd/60)+'s',x+47,647,23,gold)}
  })
  txt('Lv '+rank(),32,651,22,gold);txt(S.coin+' gold',32,677,17,white)
+ volleyButton(a,1090,570)
  button(1120,630,140,46,'Music   '+(S.music?'On':'Off'),musicSwitch)
  if(a.state){
  buttons=[];box(0,0,1280,720,'#040611b8');frameBox(344,148,592,480,'#10101bf7',gold)
@@ -3471,10 +3554,14 @@ function drawAshPick(){
  })
  mid('The Ember Oath    •    Free the three seals, return their embers to the altar and defeat its guardian.',640,649,19,gold)
 }
-function firePulse(e,dmg){
+function fireFirearm(e,dmg){
  const a=ash
  a.aim=Math.atan2((e.y-a.y)*.56,e.x-a.x);a.flash=3;a.attack=11
  const i=S.gun
+ if(i===0){
+ (a.rounds??=[]).push({x:a.x,y:a.y,dx:0,dy:0,age:0,e,power:dmg*.72})
+ S.shots++;sound(190,45,.09);return
+ }
  if(i){
  a.attack=[11,7,55,30,25,46][i];S.shots++
  if(i>=3){
@@ -3490,9 +3577,9 @@ function firePulse(e,dmg){
  a.beam={from:{x:a.x,y:a.y},to:{x:e.x,y:e.y},at:a.time}
  ashHit(e,dmg*.72,0,'gun');S.shots++;ashFx(e,ice,'',28);sound(1050,45,.1)
 }
-function drawPulseLaser(a){
- c.save();c.translate(640,296);c.rotate(a.aim);c.scale(1,cos(a.aim)<0?-1:1)
- if(S.gun>=3)gunArt(S.gun,a.flash>0);else laserRifle(a.flash>0);c.restore()
+function drawFirearm(a){
+ c.save();c.translate(640,296);let angle=S.gun===0?sightAngle(a,rifleLock(a)):a.aim;c.rotate(angle);c.scale(1,cos(angle)<0?-1:1)
+ if(S.gun>=3)gunArt(S.gun,a.flash>0);else redlineArt(a.flash>0);c.restore()
 }
 function ashQuest(a){
  if(a.state==='Depth cleared')return {text:'The Ember Oath complete'}
